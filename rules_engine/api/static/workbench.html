@@ -1,0 +1,2088 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AIRulesEngineO Workbench</title>
+  <style>
+    * { box-sizing: border-box; }
+    :root {
+      --bg: #0f141c;
+      --panel: #151c27;
+      --panel-2: #1a2230;
+      --line: #263246;
+      --text: #eef3f8;
+      --muted: #8f9aad;
+      --blue: #3b82f6;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --violet: #8b5cf6;
+    }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      letter-spacing: 0;
+    }
+    .app { min-height: 100vh; display: grid; grid-template-columns: 248px 1fr; }
+    .sidebar {
+      background: #121821;
+      border-right: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+    .brand {
+      height: 64px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 0 18px;
+      border-bottom: 1px solid var(--line);
+    }
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      background: var(--blue);
+      font-weight: 800;
+    }
+    .brand-title { font-size: 15px; font-weight: 800; }
+    .brand-subtitle { color: var(--muted); font-size: 11px; margin-top: 2px; }
+    .menu-wrap { padding: 16px 10px; flex: 1; overflow: auto; }
+    .menu-title {
+      color: #677387;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      margin: 16px 10px 8px;
+    }
+    .nav-link {
+      width: 100%;
+      border: 0;
+      background: transparent;
+      color: #aeb8c8;
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      min-height: 38px;
+      padding: 9px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      text-align: left;
+      font: inherit;
+      font-size: 14px;
+      text-decoration: none;
+    }
+    .nav-link:hover, .nav-link.active { color: white; background: #1f2b44; }
+    .sidebar-status {
+      border-top: 1px solid var(--line);
+      padding: 14px 18px;
+      color: #95a1b3;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); }
+    .dot.ok { background: var(--green); }
+    .page { min-width: 0; }
+    .topbar {
+      height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+      border-bottom: 1px solid var(--line);
+      background: #121821;
+    }
+    h1 { margin: 0; font-size: 16px; }
+    .subtitle { color: #6f7b8e; font-size: 13px; margin-left: 8px; font-weight: 500; }
+    .actions { display: flex; gap: 10px; }
+    button, .link-button {
+      border: 1px solid var(--line);
+      background: #182132;
+      color: var(--text);
+      border-radius: 6px;
+      min-height: 36px;
+      padding: 0 13px;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    button.primary { border-color: var(--blue); background: var(--blue); color: white; }
+    button:hover, .link-button:hover { border-color: #3c4c66; background: #202b3f; }
+    button.primary:hover { background: #2563eb; }
+    main { padding: 24px; display: grid; gap: 18px; }
+    .notice {
+      border: 1px solid #25406f;
+      background: #14203a;
+      color: #93b8ff;
+      border-radius: 8px;
+      padding: 14px 16px;
+      font-size: 14px;
+    }
+    .menu-explainer {
+      border: 1px solid #2e405d;
+      background: linear-gradient(180deg, #141d2b, #101722);
+      border-radius: 10px;
+      padding: 16px 18px;
+    }
+    .menu-explainer h2 { margin: 0 0 10px; font-size: 15px; }
+    .guide-intro { margin: 0 0 14px; color: #c8d3e3; font-size: 13px; line-height: 1.55; max-width: 1180px; }
+    .guide-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+    .guide-card { border: 1px solid var(--line); background: rgba(26, 34, 48, 0.78); border-radius: 8px; padding: 13px; }
+    .guide-card h3 { margin: 0 0 8px; font-size: 13px; color: #eef3f8; }
+    .guide-card p { margin: 0 0 8px; color: #b8c3d4; font-size: 13px; line-height: 1.48; }
+    .guide-card p:last-child { margin-bottom: 0; }
+    .guide-card ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+    .guide-card li { color: #b8c3d4; font-size: 13px; line-height: 1.45; }
+    .guide-flow { border-color: #345386; background: rgba(20, 32, 58, 0.72); }
+    .guide-note { color: #93b8ff; font-size: 12px; margin-top: 10px; line-height: 1.45; }
+    .layout { display: grid; grid-template-columns: minmax(360px, 1fr) minmax(360px, 1fr); gap: 18px; align-items: start; }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 18px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+    }
+    .panel h2 { font-size: 15px; margin: 0 0 14px; }
+    .muted { color: var(--muted); font-size: 13px; }
+    .cards { display: grid; gap: 10px; margin-top: 14px; }
+    .scenario {
+      width: 100%;
+      border: 1px solid var(--line);
+      background: var(--panel-2);
+      color: var(--text);
+      display: grid;
+      gap: 8px;
+      padding: 14px 16px;
+      min-height: 92px;
+      text-align: left;
+      border-radius: 8px;
+    }
+    .scenario.active { border-color: var(--blue); box-shadow: inset 0 0 0 1px rgba(59,130,246,0.45); }
+    .scenario-title { font-size: 14px; font-weight: 800; }
+    .scenario-desc { color: #a1acbd; font-size: 13px; line-height: 1.35; }
+    .tags { display: flex; gap: 6px; flex-wrap: wrap; }
+    .tag { background: #222b3a; color: #8694a8; border-radius: 999px; padding: 3px 8px; font-size: 11px; }
+    .facts {
+      margin-top: 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      overflow: hidden;
+      max-height: 320px;
+      overflow-y: auto;
+      background: #111720;
+    }
+    .fact {
+      display: grid;
+      grid-template-columns: minmax(130px, 1fr) minmax(90px, auto);
+      gap: 12px;
+      padding: 7px 10px;
+      border-bottom: 1px solid #222b39;
+      font-size: 12px;
+    }
+    .fact:last-child { border-bottom: 0; }
+    .fact-name { color: #7e899a; }
+    .fact-value { color: #7eb0ff; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; text-align: right; }
+    .false { color: #fb7185; }
+    .true { color: #4ade80; }
+    .result { display: grid; gap: 16px; margin-top: 16px; }
+    .score-card { display: grid; grid-template-columns: 104px 1fr; gap: 18px; align-items: center; }
+    .score-ring {
+      width: 94px;
+      height: 94px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: conic-gradient(var(--green) calc(var(--score, 0) * 1%), #293346 0);
+      position: relative;
+    }
+    .score-ring::after { content: ""; position: absolute; inset: 10px; border-radius: 50%; background: var(--panel); }
+    .score-text { position: relative; z-index: 1; text-align: center; font-weight: 900; color: var(--green); font-size: 23px; }
+    .score-label { display: block; color: var(--muted); font-size: 10px; margin-top: -2px; }
+    .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    .chip { border-radius: 5px; padding: 4px 8px; font-size: 12px; font-weight: 800; }
+    .critical { color: #fecaca; background: rgba(239,68,68,0.18); }
+    .warning { color: #fde68a; background: rgba(245,158,11,0.18); }
+    .optimization { color: #ddd6fe; background: rgba(139,92,246,0.18); }
+    .passed { color: #bbf7d0; background: rgba(34,197,94,0.16); }
+    .findings { display: grid; gap: 10px; }
+    .finding { border: 1px solid var(--line); background: var(--panel-2); border-radius: 8px; padding: 12px; }
+    .finding-head { display: flex; justify-content: space-between; gap: 12px; align-items: start; }
+    .finding-title { font-weight: 800; font-size: 13px; }
+    .finding-id { color: #93b8ff; font-size: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .finding p { margin: 8px 0 0; color: #a4b0c1; font-size: 13px; line-height: 1.4; }
+    .view { display: none; }
+    .view.active { display: block; }
+    .stats { display: grid; grid-template-columns: repeat(4, minmax(130px, 1fr)); gap: 12px; }
+    .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px; }
+    .stat-value { font-size: 26px; font-weight: 900; }
+    .stat-label { color: var(--muted); font-size: 12px; margin-top: 4px; }
+    .table { width: 100%; border-collapse: collapse; overflow: hidden; border-radius: 8px; }
+    .table th, .table td { border-bottom: 1px solid var(--line); padding: 10px; text-align: left; font-size: 13px; }
+    .table th { color: var(--muted); font-size: 12px; text-transform: uppercase; }
+    .small-button {
+      min-height: 30px;
+      padding: 0 10px;
+      font-size: 12px;
+      border-color: #35527d;
+      color: #bfdbfe;
+      background: #16233a;
+    }
+    .json-box {
+      background: #0c1118;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 12px;
+      color: #9cc2ff;
+      overflow: auto;
+      max-height: 420px;
+      font-size: 12px;
+      line-height: 1.45;
+    }
+    .form-grid { display: grid; grid-template-columns: repeat(2, minmax(180px, 1fr)); gap: 12px; }
+    .field { display: grid; gap: 6px; }
+    .field label { color: var(--muted); font-size: 12px; font-weight: 800; text-transform: uppercase; }
+    input, select, textarea {
+      width: 100%;
+      background: #111720;
+      color: var(--text);
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      min-height: 38px;
+      padding: 9px 10px;
+      font: inherit;
+      font-size: 13px;
+    }
+    textarea { min-height: 180px; resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: #dbeafe; }
+    .api-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+    .endpoint { border: 1px solid var(--line); background: var(--panel-2); border-radius: 8px; padding: 12px; }
+    .method { color: #93c5fd; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; font-weight: 900; }
+    .endpoint-path { margin-top: 6px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: #dbeafe; font-size: 12px; overflow-wrap: anywhere; }
+    .endpoint p { margin: 8px 0 0; color: var(--muted); font-size: 12px; line-height: 1.35; }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.78);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      z-index: 40;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: min(980px, 100%);
+      max-height: min(840px, 92vh);
+      overflow: auto;
+      background: #121821;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      box-shadow: 0 28px 90px rgba(0, 0, 0, 0.45);
+    }
+    .modal-header {
+      position: sticky;
+      top: 0;
+      background: #121821;
+      border-bottom: 1px solid var(--line);
+      padding: 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: start;
+      gap: 16px;
+      z-index: 1;
+    }
+    .modal-title { font-size: 17px; font-weight: 900; margin: 0; }
+    .modal-subtitle { color: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; margin-top: 5px; }
+    .modal-body { padding: 18px; display: grid; gap: 14px; }
+    .detail-grid { display: grid; grid-template-columns: repeat(2, minmax(220px, 1fr)); gap: 12px; }
+    .detail-card { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 13px; }
+    .detail-label { color: var(--muted); font-size: 11px; font-weight: 900; text-transform: uppercase; margin-bottom: 8px; }
+    .detail-text { color: #dce7f4; font-size: 13px; line-height: 1.45; }
+    .close-button { min-width: 36px; justify-content: center; padding: 0 10px; }
+    @media (max-width: 960px) {
+      .app { grid-template-columns: 1fr; }
+      .sidebar { min-height: 0; }
+      .layout, .stats, .form-grid { grid-template-columns: 1fr; }
+      .topbar { height: auto; align-items: start; gap: 12px; flex-direction: column; padding: 18px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">AI</div>
+        <div>
+          <div class="brand-title">AIRulesEngineO</div>
+          <div class="brand-subtitle">Governance Rule Console</div>
+        </div>
+      </div>
+      <nav class="menu-wrap" aria-label="Primary navigation">
+        <div class="menu-title">Main</div>
+        <button class="nav-link active" data-view="dashboard">Dashboard</button>
+        <button class="nav-link" data-view="evaluator">Evaluator</button>
+        <button class="nav-link" data-view="testing">Rule Testing</button>
+        <button class="nav-link" data-view="scenarios">Scenarios</button>
+        <div class="menu-title">Explore</div>
+        <button class="nav-link" data-view="catalog">Rule Catalog</button>
+        <button class="nav-link" data-view="self-tests">Self Tests</button>
+        <button class="nav-link" data-view="rule-monitor">Rule Monitor</button>
+        <button class="nav-link" data-view="audit">Audit Runs</button>
+        <button class="nav-link" data-view="governance">Governance</button>
+        <div class="menu-title">Documentation</div>
+        <button class="nav-link" data-view="token-docs">Token Rules</button>
+        <button class="nav-link" data-view="agent-docs">Agent Rules</button>
+        <button class="nav-link" data-view="enterprise-docs">Enterprise Rules</button>
+        <button class="nav-link" data-view="workforce-docs">Workforce Rules</button>
+        <div class="menu-title">API</div>
+        <button class="nav-link" data-view="api-reference">Testing API</button>
+        <a class="nav-link" href="/docs" target="_blank" rel="noopener noreferrer">Swagger UI</a>
+      </nav>
+      <div class="sidebar-status"><span id="status-dot" class="dot"></span><span id="api-status">Checking API</span></div>
+    </aside>
+    <div class="page">
+      <header class="topbar">
+        <div>
+          <h1 id="page-title">Dashboard <span class="subtitle">AIRulesEngineO runtime overview</span></h1>
+        </div>
+        <div class="actions">
+          <button id="refresh">Refresh</button>
+          <a class="link-button" href="/docs" target="_blank" rel="noopener noreferrer">API Docs</a>
+        </div>
+      </header>
+      <main>
+        <section class="menu-explainer" aria-live="polite">
+          <h2 id="explainer-title">Dashboard Overview</h2>
+          <div id="explainer-list"></div>
+        </section>
+        <section id="dashboard" class="view active">
+          <div class="notice">Run a scenario to exercise the same deterministic URF runtime used by the API. Results are audit-backed and visible under Audit Runs.</div>
+          <div class="stats" id="stats"></div>
+          <div class="panel">
+            <h2>Configured Catalogs</h2>
+            <div id="catalog-list" class="cards"></div>
+          </div>
+          <div class="layout">
+            <div class="panel">
+              <h2>Domain Coverage</h2>
+              <div id="coverage" class="cards"></div>
+            </div>
+            <div class="panel">
+              <h2>Recent Audit Runs</h2>
+              <div id="recent-audit" class="cards"></div>
+            </div>
+          </div>
+        </section>
+
+        <section id="scenarios" class="view">
+          <div class="notice">Select a pre-built scenario, inspect the facts, then run it against AIRulesEngineO.</div>
+          <div class="layout">
+            <div class="panel">
+              <h2>Pre-built Scenarios</h2>
+              <div id="scenario-list" class="cards"></div>
+            </div>
+            <div>
+              <div class="panel">
+                <h2>Selected Scenario</h2>
+                <div id="selected-scenario"></div>
+                <button class="primary" id="run-scenario" style="width:100%; margin-top:16px;">Run Selected Scenario</button>
+              </div>
+              <div class="panel result" id="scenario-result"></div>
+            </div>
+          </div>
+        </section>
+
+        <section id="evaluator" class="view">
+          <div class="layout">
+            <div class="panel">
+              <h2>Manual Evaluation</h2>
+              <p class="muted">Paste a flat JSON facts object and evaluate a domain.</p>
+              <div style="display:grid; gap:10px; margin-top:14px;">
+                <select id="manual-domain" style="min-height:38px; background:#111720; color:white; border:1px solid var(--line); border-radius:6px; padding:0 10px;">
+                  <option value="token">Token</option>
+                  <option value="agent">Agent</option>
+                  <option value="enterprise-automation">Enterprise Automation</option>
+                  <option value="workforce-skill">Workforce Skill</option>
+                  <option value="openai-tuning">OpenAITuning</option>
+                  <option value="security-tuning">SecurityTuning</option>
+                </select>
+                <textarea id="manual-facts" rows="12" style="background:#111720; color:#dbeafe; border:1px solid var(--line); border-radius:8px; padding:12px; font-family:ui-monospace, SFMono-Regular, Menlo, monospace;">{"max_tokens_set":false}</textarea>
+                <button class="primary" id="run-manual">Evaluate Facts</button>
+              </div>
+            </div>
+            <div class="panel">
+              <h2>Evaluation Result</h2>
+              <pre id="manual-result" class="json-box">No run yet.</pre>
+            </div>
+          </div>
+        </section>
+
+        <section id="testing" class="view">
+          <div class="notice">Complete frontend rule testing for the configured runtime catalog. Use filters to test token, agent, enterprise automation, workforce skill, OpenAITuning, and SecurityTuning rules through the same `/evaluate/urf` API used in production.</div>
+          <div class="layout">
+            <div class="panel">
+              <h2>Rule Test Controls</h2>
+              <div class="form-grid">
+                <div class="field">
+                  <label for="test-catalog">Catalog</label>
+                  <select id="test-catalog"></select>
+                </div>
+                <div class="field">
+                  <label for="test-domain">Rule domain</label>
+                  <select id="test-domain">
+                    <option value="">All domains</option>
+                    <option value="token">Token</option>
+                    <option value="agent">Agent</option>
+                    <option value="enterprise-automation">Enterprise Automation</option>
+                    <option value="workforce-skill">Workforce Skill</option>
+                    <option value="openai-tuning">OpenAITuning</option>
+                    <option value="security-tuning">SecurityTuning</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="test-provider">Provider</label>
+                  <input id="test-provider" placeholder="openai, universal, microsoft">
+                </div>
+                <div class="field">
+                  <label for="test-severity">Severity</label>
+                  <select id="test-severity">
+                    <option value="">Any severity</option>
+                    <option value="critical">Critical</option>
+                    <option value="warning">Warning</option>
+                    <option value="optimization">Optimization</option>
+                    <option value="info">Info</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="test-category">Category</label>
+                  <input id="test-category" placeholder="output-control">
+                </div>
+                <div class="field">
+                  <label for="test-tags">Tags</label>
+                  <input id="test-tags" placeholder="comma,separated,tags">
+                </div>
+              </div>
+              <div class="field" style="margin-top:12px;">
+                <label for="test-facts">Facts JSON</label>
+                <textarea id="test-facts">{"max_tokens_set": false}</textarea>
+              </div>
+              <div class="actions" style="margin-top:12px; flex-wrap:wrap;">
+                <button class="primary" id="run-rule-test">Run Rule Test</button>
+                <button id="load-token-sample">Token Sample</button>
+                <button id="load-agent-sample">Agent Sample</button>
+                <button id="load-enterprise-sample">Enterprise Sample</button>
+                <button id="load-workforce-sample">Workforce Sample</button>
+                <button id="load-openai-tuning-sample">OpenAITuning Sample</button>
+                <button id="load-security-tuning-sample">SecurityTuning Sample</button>
+              </div>
+            </div>
+            <div class="panel">
+              <h2>Rule Test Result</h2>
+              <div class="result" id="test-result"><div class="muted">No rule test has run yet.</div></div>
+            </div>
+          </div>
+        </section>
+
+        <section id="catalog" class="view">
+          <div class="panel">
+            <h2>Rule Catalog</h2>
+            <div class="form-grid" style="margin-bottom:14px;">
+              <div class="field">
+                <label for="catalog-domain">Domain Filter</label>
+                <select id="catalog-domain">
+                  <option value="">All domains</option>
+                  <option value="token">Token</option>
+                  <option value="agent">Agent</option>
+                  <option value="enterprise-automation">Enterprise Automation</option>
+                  <option value="workforce-skill">Workforce Skill</option>
+                  <option value="openai-tuning">OpenAITuning</option>
+                  <option value="security-tuning">SecurityTuning</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="catalog-provider">Provider Filter</label>
+                <input id="catalog-provider" placeholder="openai, universal, microsoft">
+              </div>
+            </div>
+            <table class="table">
+              <thead><tr><th>Rule</th><th>Type</th><th>Provider</th><th>Severity</th><th>Category</th><th>Details</th></tr></thead>
+              <tbody id="rules-table"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="self-tests" class="view">
+          <div class="notice">Claude-compatible rule coverage and performance checks are now available for every AIRulesEngineO domain.</div>
+          <div class="layout">
+            <div class="panel">
+              <h2>Run Self-Test</h2>
+              <div class="form-grid">
+                <div class="field">
+                  <label for="self-test-domain">Domain</label>
+                  <select id="self-test-domain">
+                    <option value="token">Token</option>
+                    <option value="agent">Agent</option>
+                    <option value="enterprise">Enterprise Automation</option>
+                    <option value="workforce">Workforce Skill</option>
+                    <option value="openai-tuning">OpenAITuning</option>
+                    <option value="security-tuning">SecurityTuning</option>
+                    <option value="all">All Rules</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="self-test-iterations">Iterations</label>
+                  <input id="self-test-iterations" type="number" min="1" max="1000" value="1">
+                </div>
+                <div class="field">
+                  <label for="self-test-detail">Detail</label>
+                  <select id="self-test-detail">
+                    <option value="false">Summary</option>
+                    <option value="true">Per-rule detail</option>
+                  </select>
+                </div>
+              </div>
+              <button class="primary" id="run-self-test" style="margin-top:12px;">Run Coverage Benchmark</button>
+            </div>
+            <div class="panel">
+              <h2>Self-Test Result</h2>
+              <pre id="self-test-result" class="json-box">No self-test has run yet.</pre>
+            </div>
+          </div>
+        </section>
+
+        <section id="audit" class="view">
+          <div class="panel">
+            <h2>Audit Runs</h2>
+            <pre id="audit-json" class="json-box">Loading...</pre>
+          </div>
+        </section>
+
+        <section id="rule-monitor" class="view">
+          <div class="notice">Continuously review rule health, research updates, and improvement proposals before changing the production catalog.</div>
+          <div class="layout">
+            <div class="panel">
+              <h2>Monitor Controls</h2>
+              <p class="muted">Run a deterministic review across all 639 catalog rules. The monitor creates reviewable proposals; it does not rewrite rules automatically.</p>
+              <button class="primary" id="run-rule-monitor" style="margin-top:12px;">Run Rule Monitor</button>
+              <div id="rule-monitor-summary" class="cards"></div>
+            </div>
+            <div class="panel">
+              <h2>Research Updates</h2>
+              <div id="rule-research-list" class="findings"><div class="muted">No research updates loaded.</div></div>
+            </div>
+          </div>
+          <div class="layout" style="margin-top:18px;">
+            <div class="panel">
+              <h2>Health Findings</h2>
+              <div id="rule-health-list" class="findings"><div class="muted">Run the monitor to load rule health.</div></div>
+            </div>
+            <div class="panel">
+              <h2>Improvement Proposals</h2>
+              <div id="rule-proposal-list" class="findings"><div class="muted">Run the monitor to load proposals.</div></div>
+            </div>
+          </div>
+        </section>
+
+        <section id="governance" class="view">
+          <div class="layout">
+            <div class="panel"><h2>Overrides</h2><pre id="overrides-json" class="json-box">Loading...</pre></div>
+            <div class="panel"><h2>Approvals</h2><pre id="approvals-json" class="json-box">Loading...</pre></div>
+          </div>
+        </section>
+
+        <section id="token-docs" class="view">
+          <div class="notice">Token rules explain how AIRulesEngineO detects token waste, context overuse, provider-specific cost controls, and model-routing gaps.</div>
+          <div class="layout">
+            <div class="panel">
+              <h2>What Token Rules Govern</h2>
+              <div class="findings">
+                <div class="finding"><div class="finding-title">Cost and budget control</div><p>These rules look for missing max token caps, missing monthly budgets, high retry rates, unnecessary real-time calls, and batch-processing opportunities. They help keep AI usage predictable before a chatbot, RAG workflow, or extraction job becomes expensive at scale.</p></div>
+                <div class="finding"><div class="finding-title">Context efficiency</div><p>Rules inspect whether full documents, long conversation histories, repeated system prompts, or oversized context windows are being sent when a smaller prompt or retrieval pattern would work. The goal is to reduce token waste without removing useful context.</p></div>
+                <div class="finding"><div class="finding-title">Output and model choices</div><p>Token rules also check structured output, prompt caching, model routing, and provider features such as provisioned throughput. A finding usually means the application is working, but it is using the model in a less efficient or less controlled way.</p></div>
+              </div>
+            </div>
+            <div class="panel">
+              <h2>Facts Used By Token Rules</h2>
+              <div class="findings">
+                <div class="finding"><div class="finding-title">Common boolean facts</div><p>`max_tokens_set`, `structured_output`, `prompt_caching_enabled`, `batch_processing`, `rag_enabled`, and `model_routing_enabled` describe whether basic optimization controls are present.</p></div>
+                <div class="finding"><div class="finding-title">Common numeric facts</div><p>`input_tokens`, `output_tokens`, `system_prompt_tokens`, `daily_requests`, `retry_rate`, `error_rate`, and `conversation_turns` describe scale, waste, and failure patterns.</p></div>
+                <div class="finding"><div class="finding-title">Common string facts</div><p>`provider`, `model`, and `application_type` help choose provider-specific and workload-specific controls. For example, a high-volume Azure application may need different remediation from a low-volume prototype.</p></div>
+              </div>
+            </div>
+          </div>
+          <div class="layout" style="margin-top:18px;">
+            <div class="panel">
+              <h2>How To Test Token Rules</h2>
+              <div class="findings">
+                <div class="finding"><div class="finding-title">Start with Rule Testing</div><p>Open Rule Testing, choose Token as the rule domain, click Token Sample, and run the test. Then change one fact at a time, such as `max_tokens_set` or `prompt_caching_enabled`, to see which findings appear or disappear.</p></div>
+                <div class="finding"><div class="finding-title">Use the catalog for exact logic</div><p>When a finding appears, open Rule Catalog, filter Type to Token, and click Details for the matching rule ID. The modal shows the condition logic, actions, remediation, business impact, and runtime metadata for that specific rule.</p></div>
+                <div class="finding"><div class="finding-title">Use audit for evidence</div><p>After important tests, open Audit Runs and save the run identifier. That record shows which facts and selected rules produced the token optimization result.</p></div>
+              </div>
+            </div>
+            <div class="panel">
+              <h2>How To Interpret Findings</h2>
+              <div class="findings">
+                <div class="finding"><div class="finding-title">Critical</div><p>Critical token findings usually mean the workload can exceed cost, latency, or reliability limits quickly. Treat these as production blockers unless an approved exception exists.</p></div>
+                <div class="finding"><div class="finding-title">Warning</div><p>Warning findings identify material waste or missing controls that should be fixed before scale increases. They often become critical when traffic grows.</p></div>
+                <div class="finding"><div class="finding-title">Optimization</div><p>Optimization findings are improvement opportunities. They may not block launch, but they show where prompt caching, batching, routing, or context trimming can reduce spend and latency.</p></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="agent-docs" class="view">
+          <div class="notice">Agent rules document how AIRulesEngineO evaluates autonomous or tool-using AI systems, including loops, tool calls, memory, guardrails, observability, and orchestration controls.</div>
+          <div class="layout">
+            <div class="panel">
+              <h2>What Agent Rules Govern</h2>
+              <div class="findings">
+                <div class="finding"><div class="finding-title">Autonomy boundaries</div><p>Agent rules check whether the agent has iteration caps, token budgets, timeout controls, and escalation paths. These controls prevent a tool-using system from looping, overspending, or continuing risky actions without supervision.</p></div>
+                <div class="finding"><div class="finding-title">Tool and action safety</div><p>Rules inspect tool count, tool allowlists, tool timeouts, side-effect approvals, and permission design. A finding often means the agent can call too many tools, call them for too long, or perform actions without enough control.</p></div>
+                <div class="finding"><div class="finding-title">Memory and tracing</div><p>Agent rules also cover memory type, observability, trace capture, guardrails, and multi-agent coordination. These checks make agent behavior explainable and recoverable after mistakes.</p></div>
+              </div>
+            </div>
+            <div class="panel">
+              <h2>Facts Used By Agent Rules</h2>
+              <div class="findings">
+                <div class="finding"><div class="finding-title">Control facts</div><p>`max_iterations`, `token_budget_per_run`, `tool_timeout_ms`, `guardrails_enabled`, `observability_enabled`, and `daily_agent_runs` describe whether the agent is bounded and visible.</p></div>
+                <div class="finding"><div class="finding-title">Tool facts</div><p>`tool_count`, `avg_tool_calls_per_run`, `tool_permission_allowlists_missing`, and related facts describe tool breadth, action volume, and permission safety.</p></div>
+                <div class="finding"><div class="finding-title">Architecture facts</div><p>`application_type`, `agent_type`, `framework`, and `memory_type` tell the engine which agent pattern is being evaluated and which best practices apply.</p></div>
+              </div>
+            </div>
+          </div>
+          <div class="layout" style="margin-top:18px;">
+            <div class="panel">
+              <h2>How To Test Agent Rules</h2>
+              <div class="findings">
+                <div class="finding"><div class="finding-title">Use the Agent Sample</div><p>Open Rule Testing, choose Agent as the domain, click Agent Sample, and run the test. The sample intentionally includes risky defaults so the result shows missing guardrails, budgets, observability, and tool controls.</p></div>
+                <div class="finding"><div class="finding-title">Adjust one control at a time</div><p>Set `max_iterations`, enable `guardrails_enabled`, enable `observability_enabled`, or reduce `tool_count` one change at a time. This makes it clear which control clears which finding.</p></div>
+                <div class="finding"><div class="finding-title">Use agent report routes</div><p>The `/agents/evaluate` and `/agents/{domain}/evaluate` routes can produce higher-level reports on top of deterministic findings. Use those reports for review narratives, but use the deterministic finding list as the source of truth.</p></div>
+              </div>
+            </div>
+            <div class="panel">
+              <h2>How To Interpret Findings</h2>
+              <div class="findings">
+                <div class="finding"><div class="finding-title">Production risk</div><p>An agent finding is more serious when the system can take external actions, write data, call business systems, or interact with customers without approval.</p></div>
+                <div class="finding"><div class="finding-title">Debugging risk</div><p>Missing observability or trace capture means failures may be impossible to reconstruct. Fix tracing before relying on the agent for operational workflows.</p></div>
+                <div class="finding"><div class="finding-title">Governance risk</div><p>Missing guardrails, permissions, or approval gates should be reviewed in Governance before launch, especially for high-impact or regulated workflows.</p></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="enterprise-docs" class="view">
+          <div class="notice">Enterprise rules are especially important because they describe governance, approval, audit, compliance, and operational controls for organization-wide AI automation.</div>
+          <div class="layout">
+            <div class="panel">
+              <h2>What Enterprise Rules Govern</h2>
+              <div class="findings">
+                <div class="finding"><div class="finding-title">Automation governance</div><p>Enterprise rules check whether automated AI workflows have documented ownership, approval paths, rollback plans, incident handling, and auditability. They are designed for business processes where AI actions can affect customers, employees, finances, compliance evidence, or operational systems.</p></div>
+                <div class="finding"><div class="finding-title">Control mapping</div><p>Rules cover risk assessment, control mapping, policy-as-code, compliance framework mapping, privacy review, legal review, model security review, and production change approval. These findings help connect AI automation to enterprise risk programs instead of treating it as only an engineering feature.</p></div>
+                <div class="finding"><div class="finding-title">Evidence and accountability</div><p>Enterprise rules emphasize audit trails, evidence hashing, retention class, human oversight, high-impact approval, and third-party AI risk. These controls make it possible to prove what happened and who accepted the risk.</p></div>
+              </div>
+            </div>
+            <div class="panel">
+              <h2>Facts Used By Enterprise Rules</h2>
+              <div class="findings">
+                <div class="finding"><div class="finding-title">Main activation facts</div><p>`automation.enabled` indicates that the workflow is active. Facts such as `enterprise.rule_001.condition_detected` represent specific enterprise rule triggers in the migrated AIRulesEngineA-compatible rulesets.</p></div>
+                <div class="finding"><div class="finding-title">Governance facts</div><p>Facts may describe missing `high_impact_approval`, `rollback_plan`, `audit_trail`, `risk_assessment`, `control_mapping`, `policy_as_code`, `production_change_approval`, or `human_oversight` controls.</p></div>
+                <div class="finding"><div class="finding-title">Compliance facts</div><p>Facts may describe privacy, legal, regulatory, NIST, ISO 42001, SOC 2, EU AI Act, third-party AI risk, retention, and evidence requirements. Enterprise findings should normally be reviewed by control owners, not only developers.</p></div>
+              </div>
+            </div>
+          </div>
+          <div class="layout" style="margin-top:18px;">
+            <div class="panel">
+              <h2>How To Test Enterprise Rules</h2>
+              <div class="findings">
+                <div class="finding"><div class="finding-title">Use the Enterprise Sample</div><p>Open Rule Testing, choose Enterprise Automation as the domain, click Enterprise Sample, and run the test. The sample uses dotted facts and migrated condition flags to show how enterprise controls are triggered.</p></div>
+                <div class="finding"><div class="finding-title">Trace a finding to a control</div><p>Open Rule Catalog, filter Type to Enterprise Automation, then click Details for the rule. Read the purpose, condition, governance metadata, business impact, and remediation before deciding whether the issue is technical, process-related, or approval-related.</p></div>
+                <div class="finding"><div class="finding-title">Review governance before exceptions</div><p>If a finding cannot be remediated immediately, create or review an override and approval record. Enterprise exceptions should include reason, scope, owner, expiration, and compensating controls.</p></div>
+              </div>
+            </div>
+            <div class="panel">
+              <h2>How To Interpret Findings</h2>
+              <div class="findings">
+                <div class="finding"><div class="finding-title">Critical means control failure</div><p>A critical enterprise finding often means the automation lacks a required approval, audit, legal, privacy, security, or human oversight control. Treat it as a launch blocker unless formally approved.</p></div>
+                <div class="finding"><div class="finding-title">Warning means governance gap</div><p>A warning usually means a control exists partially, is undocumented, or is not strong enough for scale. Fix documentation and accountability before the automation becomes business critical.</p></div>
+                <div class="finding"><div class="finding-title">Audit evidence matters</div><p>For enterprise rules, the audit run is part of the control evidence. Keep the run ID with review notes so the exact facts, selected rules, and result can be reproduced.</p></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="workforce-docs" class="view">
+          <div class="notice">Workforce rules explain AI skill readiness, role-based capability gaps, training needs, and workforce risk created by adopting AI systems without enough human capability.</div>
+          <div class="layout">
+            <div class="panel">
+              <h2>What Workforce Rules Govern</h2>
+              <div class="findings">
+                <div class="finding"><div class="finding-title">Role readiness</div><p>Workforce rules compare an employee role to the AI skills expected for that role. The goal is not to score people unfairly; it is to identify training, staffing, and oversight gaps before AI-enabled responsibilities expand.</p></div>
+                <div class="finding"><div class="finding-title">Skill coverage</div><p>Rules inspect skills such as AI strategy, prompt engineering, risk management, automation design, governance, security awareness, data literacy, and evaluation discipline. Low scores indicate where training or review support is needed.</p></div>
+                <div class="finding"><div class="finding-title">Operational resilience</div><p>Workforce findings help managers understand whether teams can safely operate, monitor, and improve AI workflows. They are useful when a business process depends on human review, exception handling, or model-output interpretation.</p></div>
+              </div>
+            </div>
+            <div class="panel">
+              <h2>Facts Used By Workforce Rules</h2>
+              <div class="findings">
+                <div class="finding"><div class="finding-title">Role facts</div><p>`employee.role` identifies the job role being evaluated, such as AI Product Manager, Engineer, Analyst, Risk Lead, or Operations user. The role determines which skill expectations matter most.</p></div>
+                <div class="finding"><div class="finding-title">Skill facts</div><p>Facts such as `employee.skills.ai_strategy`, `employee.skills.prompt_engineering`, and `employee.skills.risk_management` represent skill levels. The current examples use numeric values where low scores trigger readiness findings.</p></div>
+                <div class="finding"><div class="finding-title">Team-planning facts</div><p>Workforce facts can be extended with training status, certification, review authority, tool access, and process ownership. Those fields help connect rule findings to workforce planning actions.</p></div>
+              </div>
+            </div>
+          </div>
+          <div class="layout" style="margin-top:18px;">
+            <div class="panel">
+              <h2>How To Test Workforce Rules</h2>
+              <div class="findings">
+                <div class="finding"><div class="finding-title">Use the Workforce Sample</div><p>Open Rule Testing, choose Workforce Skill as the domain, click Workforce Sample, and run the test. The sample shows how low skill scores for a role produce readiness findings.</p></div>
+                <div class="finding"><div class="finding-title">Change the role or skills</div><p>Change `employee.role` or increase one skill value at a time to see which readiness gap clears. This makes workforce findings understandable as training and staffing recommendations.</p></div>
+                <div class="finding"><div class="finding-title">Use catalog details</div><p>Open Rule Catalog, filter Type to Workforce Skill, and click Details. The details explain the rule purpose and remediation, which should be used before assigning training or approving role changes.</p></div>
+              </div>
+            </div>
+            <div class="panel">
+              <h2>How To Interpret Findings</h2>
+              <div class="findings">
+                <div class="finding"><div class="finding-title">Readiness gap</div><p>A workforce finding means the organization may need training, peer review, role redesign, or supervision before that role takes on a specific AI-enabled responsibility.</p></div>
+                <div class="finding"><div class="finding-title">Not a personnel judgment</div><p>The rule engine evaluates process readiness and declared skill facts. It should support development planning and risk management, not hidden performance decisions.</p></div>
+                <div class="finding"><div class="finding-title">Governed action</div><p>When workforce findings affect access, approval authority, or responsibility assignment, keep an audit trail and use governance review for exceptions.</p></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="api-reference" class="view">
+          <div class="panel">
+            <h2>Rule Testing API Coverage</h2>
+            <div class="api-grid">
+              <div class="endpoint"><div class="method">GET</div><div class="endpoint-path">/catalogs</div><p>Lists configured catalogs. The current frontend expects `urf-default`.</p></div>
+              <div class="endpoint"><div class="method">GET</div><div class="endpoint-path">/api/catalog</div><p>Claude-compatible token provider ruleset catalog.</p></div>
+              <div class="endpoint"><div class="method">GET</div><div class="endpoint-path">/api/agent/catalog</div><p>Claude-compatible agent tuning ruleset catalog.</p></div>
+              <div class="endpoint"><div class="method">GET</div><div class="endpoint-path">/api/enterprise/catalog</div><p>Enterprise automation ruleset catalog.</p></div>
+              <div class="endpoint"><div class="method">GET</div><div class="endpoint-path">/api/workforce/catalog</div><p>Workforce skill ruleset catalog.</p></div>
+              <div class="endpoint"><div class="method">GET</div><div class="endpoint-path">/catalogs/urf-default/rules</div><p>Browses rules with provider, rule_type, severity, category, tag, limit, and offset filters.</p></div>
+              <div class="endpoint"><div class="method">POST</div><div class="endpoint-path">/evaluate/urf</div><p>Runs deterministic URF evaluation for all domains or a selected rule domain.</p></div>
+              <div class="endpoint"><div class="method">POST</div><div class="endpoint-path">/api/evaluate</div><p>Claude-compatible token ruleset evaluation by provider or ruleset_ids.</p></div>
+              <div class="endpoint"><div class="method">POST</div><div class="endpoint-path">/api/agent/evaluate</div><p>Claude-compatible agent tuning ruleset evaluation.</p></div>
+              <div class="endpoint"><div class="method">POST</div><div class="endpoint-path">/api/enterprise/evaluate</div><p>Claude-compatible enterprise automation rule evaluation.</p></div>
+              <div class="endpoint"><div class="method">POST</div><div class="endpoint-path">/api/workforce/evaluate</div><p>Claude-compatible workforce skill rule evaluation.</p></div>
+              <div class="endpoint"><div class="method">GET</div><div class="endpoint-path">/api/test/rules/all</div><p>Coverage and throughput benchmark across deterministic Python rulesets.</p></div>
+              <div class="endpoint"><div class="method">POST</div><div class="endpoint-path">/rules/review/run</div><p>Runs continuous rule health, research update, and improvement proposal monitoring.</p></div>
+              <div class="endpoint"><div class="method">GET</div><div class="endpoint-path">/rules/health</div><p>Lists healthy, stale, broken, and needs-review rule records.</p></div>
+              <div class="endpoint"><div class="method">GET</div><div class="endpoint-path">/rules/research-updates</div><p>Lists monitored latest AI, GRC, and security research sources.</p></div>
+              <div class="endpoint"><div class="method">GET</div><div class="endpoint-path">/rules/proposals</div><p>Lists reviewable rule improvement proposals.</p></div>
+              <div class="endpoint"><div class="method">PATCH</div><div class="endpoint-path">/api/*/rulesets/{ruleset_id}/rules/{rule_id}</div><p>Patch editable rule metadata with persisted override storage.</p></div>
+              <div class="endpoint"><div class="method">POST</div><div class="endpoint-path">/api/*/rulesets/{ruleset_id}/rules/clone</div><p>Clone a rule while reusing the source rule condition.</p></div>
+              <div class="endpoint"><div class="method">DELETE</div><div class="endpoint-path">/api/*/rulesets/{ruleset_id}/rules/{rule_id}</div><p>Remove a persisted patch or clone override.</p></div>
+              <div class="endpoint"><div class="method">POST</div><div class="endpoint-path">/agents/evaluate</div><p>Runs AI-assisted reporting on top of deterministic findings.</p></div>
+              <div class="endpoint"><div class="method">POST</div><div class="endpoint-path">/agents/{domain}/evaluate</div><p>Domain-specific agent report route for token, agent, enterprise automation, workforce skill, OpenAITuning, and SecurityTuning.</p></div>
+              <div class="endpoint"><div class="method">POST</div><div class="endpoint-path">/catalogs/import/validate</div><p>Validates JSON, Markdown, or DOCX catalog lifecycle sources and unsupported operators.</p></div>
+              <div class="endpoint"><div class="method">POST</div><div class="endpoint-path">/governance/guardrails/check</div><p>Tests approval gates for high-impact governance actions.</p></div>
+              <div class="endpoint"><div class="method">GET</div><div class="endpoint-path">/audit/runs</div><p>Reviews audit records created by rule tests and agent report runs.</p></div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div id="rule-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="rule-modal-title">
+    <div class="modal">
+      <div class="modal-header">
+        <div>
+          <div id="rule-modal-title" class="modal-title">Rule Details</div>
+          <div id="rule-modal-subtitle" class="modal-subtitle"></div>
+        </div>
+        <button id="close-rule-modal" class="close-button" aria-label="Close rule details">Close</button>
+      </div>
+      <div id="rule-modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <script>
+    const scenarios = [
+      {
+        id: "token-broken-chatbot",
+        title: "Unoptimized Chatbot",
+        description: "No max token cap, no structured output, full document in context, long chat history.",
+        provider: "openai",
+        rule_type: "token",
+        tags: ["chatbot", "openai", "high-waste"],
+        facts: {
+          max_tokens_set: false,
+          structured_output: false,
+          full_document_in_context: true,
+          rag_enabled: false,
+          conversation_turns: 18,
+          application_type: "chatbot",
+          retry_rate: 0.14,
+          model_routing_enabled: false,
+          daily_requests: 25000,
+          batch_processing: false
+        }
+      },
+      {
+        id: "agent-risky",
+        title: "Agent Without Guardrails",
+        description: "No iteration cap, no token budget, no tracing, many tools, and no guardrails.",
+        provider: "openai",
+        rule_type: "agent",
+        tags: ["agent", "governance", "tools"],
+        facts: {
+          max_iterations: 0,
+          token_budget_per_run: 0,
+          daily_agent_runs: 400,
+          observability_enabled: false,
+          guardrails_enabled: false,
+          tool_count: 28,
+          tool_timeout_ms: 0,
+          avg_tool_calls_per_run: 8,
+          memory_type: "none",
+          application_type: "research"
+        }
+      },
+      {
+        id: "enterprise-triggered",
+        title: "Enterprise Automation Trigger",
+        description: "Automation is enabled and selected enterprise governance conditions are triggered.",
+        provider: "universal",
+        rule_type: "enterprise-automation",
+        tags: ["enterprise", "approval", "audit"],
+        facts: {
+          "automation.enabled": true,
+          "enterprise.rule_001.condition_detected": true,
+          "enterprise.rule_002.condition_detected": true,
+          "enterprise.rule_010.condition_detected": true
+        }
+      },
+      {
+        id: "workforce-gap",
+        title: "Workforce Skill Gap",
+        description: "Role readiness is below threshold for a high-risk AI assignment.",
+        provider: "universal",
+        rule_type: "workforce-skill",
+        tags: ["workforce", "skills", "readiness"],
+        facts: {
+          "employee.role": "AI Product Manager",
+          "employee.skills.ai_strategy": 0,
+          "employee.skills.risk_management": 1,
+          "employee.skills.prompt_engineering": 1
+        }
+      },
+      {
+        id: "openai-tuning-risky",
+        title: "OpenAITuning Risk",
+        description: "A coding-agent workflow using an older model, Chat Completions, weak state handling, and loose Codex controls.",
+        provider: "openai",
+        rule_type: "openai-tuning",
+        tags: ["openai", "codex", "coding-agent"],
+        facts: {
+          is_new_project: true,
+          is_coding_workflow: true,
+          is_agentic_workflow: true,
+          is_reasoning_workflow: true,
+          is_tool_heavy: true,
+          is_long_running: true,
+          is_multi_turn: true,
+          is_latency_sensitive: true,
+          requires_structured_output: true,
+          high_risk_environment: true,
+          data_retention_requirement: "zdr",
+          model: "gpt-5.5",
+          api_surface: "chat_completions",
+          reasoning_effort: "none",
+          max_output_tokens: 0,
+          reserved_reasoning_and_output_tokens: 12000,
+          handles_incomplete_responses: false,
+          state_strategy: "transcript",
+          store_enabled: true,
+          encrypted_reasoning_included: false,
+          outcome_first_prompt: false,
+          success_criteria_defined: false,
+          stop_conditions_defined: false,
+          requires_json: true,
+          uses_structured_outputs: false,
+          uses_json_mode: true,
+          stable_prompt_prefix: false,
+          dynamic_context_at_end: false,
+          tool_count: 28,
+          hosted_tools_used_where_fit: false,
+          tool_descriptions_complete: false,
+          tool_side_effects_classified: false,
+          mcp_servers_configured: true,
+          mcp_tool_allowlists: false,
+          mcp_approval_modes: false,
+          mcp_timeouts_configured: false,
+          owns_orchestration_state: true,
+          uses_agents_sdk: false,
+          agents_md_present: false,
+          sandbox_mode: "danger-full-access",
+          approval_policy: "never",
+          rules_files_enabled: false,
+          hooks_enabled: false,
+          hooks_trusted: false,
+          goal_or_plan_used_for_complex_work: false,
+          tests_run_required: false,
+          diff_review_required: false,
+          observability_enabled: false,
+          traces_include_tool_calls: false,
+          golden_evals_defined: false,
+          canary_rollout_plan: false,
+          rollback_plan: false,
+          metrics_track_latency_cost_quality: false,
+          compaction_strategy: false,
+          compaction_preserves_state: false
+        }
+      },
+      {
+        id: "optimized",
+        title: "Fully Optimized Token App",
+        description: "Best-practice token configuration with RAG, routing, structured output, and budget controls.",
+        provider: "openai",
+        rule_type: "token",
+        tags: ["optimized", "target"],
+        facts: {
+          max_tokens_set: true,
+          structured_output: true,
+          full_document_in_context: false,
+          rag_enabled: true,
+          conversation_turns: 4,
+          application_type: "classification",
+          retry_rate: 0.01,
+          model_routing_enabled: true,
+          daily_requests: 2000,
+          batch_processing: true
+        }
+      }
+      ,
+      {
+        id: "security-tuning-risky",
+        title: "SecurityTuning Risk",
+        description: "AI security automation with missing prompt, agent, tool, evidence, risk, compliance, and monitoring controls.",
+        provider: "universal",
+        rule_type: "security-tuning",
+        tags: ["security", "grc", "ai-governance"],
+        facts: {
+          prompt_injection_screening_missing: true,
+          untrusted_content_not_isolated: true,
+          sensitive_data_redaction_missing: true,
+          output_validation_missing: true,
+          tool_registry_missing: true,
+          external_agent_identity_unverified: true,
+          high_impact_approval_missing: true,
+          risk_assessment_missing: true,
+          compliance_framework_mapping_missing: true,
+          ai_supply_chain_review_missing: true,
+          ai_incident_response_missing: true,
+          continuous_monitoring_missing: true,
+          eu_ai_risk_classification_missing: true,
+          human_oversight_missing: true,
+          regulatory_change_monitoring_missing: true
+        }
+      }
+    ];
+
+    let selectedScenario = scenarios[0];
+    let configuredCatalogs = [];
+    let loadedRules = [];
+    const sampleFacts = {
+      token: {
+        max_tokens_set: false,
+        structured_output: false,
+        full_document_in_context: true,
+        rag_enabled: false,
+        conversation_turns: 18,
+        application_type: "chatbot",
+        retry_rate: 0.14,
+        model_routing_enabled: false,
+        daily_requests: 25000,
+        batch_processing: false
+      },
+      agent: {
+        max_iterations: 0,
+        token_budget_per_run: 0,
+        daily_agent_runs: 400,
+        observability_enabled: false,
+        guardrails_enabled: false,
+        tool_count: 28,
+        tool_timeout_ms: 0,
+        avg_tool_calls_per_run: 8,
+        memory_type: "none",
+        application_type: "research"
+      },
+      "enterprise-automation": {
+        "automation.enabled": true,
+        "enterprise.rule_001.condition_detected": true,
+        "enterprise.rule_002.condition_detected": true,
+        "enterprise.rule_010.condition_detected": true
+      },
+      "workforce-skill": {
+        "employee.role": "AI Product Manager",
+        "employee.skills.ai_strategy": 0,
+        "employee.skills.risk_management": 1,
+        "employee.skills.prompt_engineering": 1
+      },
+      "openai-tuning": {
+        is_new_project: true,
+        is_coding_workflow: true,
+        is_agentic_workflow: true,
+        is_reasoning_workflow: true,
+        is_tool_heavy: true,
+        is_long_running: true,
+        is_multi_turn: true,
+        is_latency_sensitive: true,
+        requires_structured_output: true,
+        high_risk_environment: true,
+        data_retention_requirement: "zdr",
+        model: "gpt-5.5",
+        api_surface: "chat_completions",
+        reasoning_effort: "none",
+        max_output_tokens: 0,
+        reserved_reasoning_and_output_tokens: 12000,
+        handles_incomplete_responses: false,
+        state_strategy: "transcript",
+        store_enabled: true,
+        encrypted_reasoning_included: false,
+        outcome_first_prompt: false,
+        success_criteria_defined: false,
+        stop_conditions_defined: false,
+        uses_structured_outputs: false,
+        uses_json_mode: true,
+        stable_prompt_prefix: false,
+        dynamic_context_at_end: false,
+        tool_count: 28,
+        hosted_tools_used_where_fit: false,
+        tool_descriptions_complete: false,
+        tool_side_effects_classified: false,
+        mcp_servers_configured: true,
+        mcp_tool_allowlists: false,
+        mcp_approval_modes: false,
+        mcp_timeouts_configured: false,
+        owns_orchestration_state: true,
+        uses_agents_sdk: false,
+        agents_md_present: false,
+        sandbox_mode: "danger-full-access",
+        approval_policy: "never",
+        rules_files_enabled: false,
+        hooks_enabled: false,
+        hooks_trusted: false,
+        goal_or_plan_used_for_complex_work: false,
+        tests_run_required: false,
+        diff_review_required: false,
+        observability_enabled: false,
+        traces_include_tool_calls: false,
+        golden_evals_defined: false,
+        canary_rollout_plan: false,
+        rollback_plan: false,
+        metrics_track_latency_cost_quality: false,
+        compaction_strategy: false,
+        compaction_preserves_state: false
+      },
+      "security-tuning": {
+        prompt_injection_screening_missing: true,
+        untrusted_content_not_isolated: true,
+        sensitive_data_redaction_missing: true,
+        system_prompt_leakage_controls_missing: true,
+        output_validation_missing: true,
+        tool_registry_missing: true,
+        side_effect_approval_missing: true,
+        tool_permission_allowlists_missing: true,
+        external_agent_identity_unverified: true,
+        tenant_boundary_missing: true,
+        intent_routing_missing: true,
+        high_impact_approval_missing: true,
+        rollback_plan_missing: true,
+        evidence_hashing_missing: true,
+        retention_class_missing: true,
+        audit_trail_missing: true,
+        risk_assessment_missing: true,
+        control_mapping_missing: true,
+        compliance_framework_mapping_missing: true,
+        policy_as_code_missing: true,
+        production_change_approval_missing: true,
+        model_security_review_missing: true,
+        privacy_review_missing: true,
+        legal_review_missing: true,
+        training_data_provenance_missing: true,
+        ai_supply_chain_review_missing: true,
+        ai_red_team_missing: true,
+        adversarial_testing_missing: true,
+        ai_incident_response_missing: true,
+        continuous_monitoring_missing: true,
+        eu_ai_risk_classification_missing: true,
+        human_oversight_missing: true,
+        nist_csf_govern_missing: true,
+        iso42001_aims_missing: true,
+        soc2_ai_controls_missing: true,
+        third_party_ai_risk_missing: true,
+        connector_secret_scanning_missing: true,
+        vector_store_access_controls_missing: true,
+        model_dos_cost_limits_missing: true,
+        regulatory_change_monitoring_missing: true
+      }
+    };
+
+    const $ = (id) => document.getElementById(id);
+    const pretty = (value) => JSON.stringify(value, null, 2);
+    const explainers = {
+      dashboard: {
+        intro: "The Dashboard is the starting point for understanding whether AIRulesEngineO is loaded, connected, and ready for rule operations. It combines catalog health, enabled-rule totals, domain coverage, and recent audit activity so an operator can confirm the system state before running tests or changing governance settings.",
+        sections: [
+          {
+            title: "What This Page Answers",
+            body: [
+              "Use the top statistic cards to confirm how many catalogs, total rules, enabled rules, and rule domains are available in the live runtime.",
+              "Use the configured catalog card to verify the catalog identifier, version, source metadata, enabled count, domain count, and provider count.",
+              "Use domain coverage to check that token, agent, enterprise automation, workforce skill, OpenAITuning, and SecurityTuning rules are present instead of accidentally loading a partial catalog."
+            ]
+          },
+          {
+            title: "How To Read It",
+            body: [
+              "The green connection status in the sidebar means the frontend can reach the API and the API can read the active rule catalog.",
+              "A low enabled-rule count usually means rules were disabled, a catalog import is incomplete, or the wrong catalog is being served.",
+              "Recent audit runs update when scenarios, manual evaluations, rule tests, agent reports, or governance operations are executed."
+            ]
+          },
+          {
+            title: "Recommended Workflow",
+            body: [
+              "Open Dashboard first, confirm the API is connected, then verify that the total rule count and domain coverage match the expected release.",
+              "If the numbers look correct, move to Scenarios for a quick smoke test or Rule Testing for a targeted rule-domain check.",
+              "After running tests, return here to confirm audit activity appears and the runtime is recording decisions."
+            ],
+            tone: "flow"
+          },
+          {
+            title: "When Something Looks Wrong",
+            body: [
+              "If no catalog appears, the backend is running but the catalog loader is not returning usable catalog metadata.",
+              "If audit runs stay empty after tests, evaluations may be failing before audit storage or the page may need a refresh.",
+              "If one domain is missing, inspect Rule Catalog with the domain filter and then use Self Tests to measure rule coverage."
+            ]
+          }
+        ]
+      },
+      evaluator: {
+        intro: "The Evaluator is the manual test bench for people who know the exact facts they want to submit. It sends a flat JSON facts object to the deterministic rule runtime and shows the full response so developers, operators, and rule authors can debug the data contract.",
+        sections: [
+          {
+            title: "Inputs",
+            body: [
+              "Rule domain selects which family of rules should run: token, agent, enterprise automation, workforce skill, OpenAITuning, or SecurityTuning.",
+              "Facts JSON is the input evidence the rules evaluate; keys must match the fact names used by the catalog conditions.",
+              "Token facts are usually names such as max_tokens_set, structured_output, retry_rate, model_routing_enabled, and daily_requests."
+            ]
+          },
+          {
+            title: "Domain Examples",
+            body: [
+              "Agent facts describe agent runtime behavior, such as max_iterations, guardrails_enabled, tool_count, memory_type, and observability_enabled.",
+              "Enterprise facts often use dotted names such as automation.enabled or enterprise.rule_001.condition_detected.",
+              "Workforce facts describe roles and skill levels, such as employee.role and employee.skills.prompt_engineering. OpenAITuning facts describe Codex and OpenAI API coding-agent posture, such as model, api_surface, reasoning_effort, agents_md_present, and tests_run_required. SecurityTuning facts describe AI security and GRC gaps, such as prompt_injection_screening_missing, external_agent_identity_unverified, and eu_ai_risk_classification_missing."
+            ]
+          },
+          {
+            title: "Outputs",
+            body: [
+              "The response panel shows the raw API result, including score, evaluated rule count, passed count, findings, and audit run identifier.",
+              "Use raw output when validating field names, debugging unexpected findings, or comparing frontend behavior with direct API calls.",
+              "Each successful evaluation writes an audit record that can be reviewed under Audit Runs."
+            ]
+          },
+          {
+            title: "Good Use Cases",
+            body: [
+              "Use this page to test a new fact payload before wiring it into an application or workflow.",
+              "Use it to reproduce a reported violation by pasting the facts from a captured request.",
+              "Use it to confirm whether a rule depends on a missing field, a boolean value, a numeric threshold, or a specific string."
+            ],
+            tone: "flow"
+          }
+        ]
+      },
+      testing: {
+        intro: "Rule Testing is the main guided test area for the configured catalog. It is more operator-friendly than the raw Evaluator because it adds catalog selection, domain selection, provider filtering, severity filtering, category filtering, tag filtering, sample payloads, score cards, and readable finding cards.",
+        sections: [
+          {
+            title: "Test Controls",
+            body: [
+              "Catalog shows which runtime catalog will be evaluated; the default active catalog is normally urf-default.",
+              "Rule domain can run all domains together or limit the run to token, agent, enterprise automation, workforce skill, OpenAITuning, or SecurityTuning rules.",
+              "Provider, severity, category, and tags narrow the rule set so you can focus on a provider, risk level, control family, or rule group."
+            ]
+          },
+          {
+            title: "Facts JSON",
+            body: [
+              "The facts area is the actual evidence sent to the engine, and the selected filters only decide which rules inspect that evidence.",
+              "Sample buttons load practical starting payloads for each domain, then you can edit values to create passing or failing cases.",
+              "If the JSON is invalid, the run fails before the engine receives it, so keep strings quoted and booleans written as true or false."
+            ]
+          },
+          {
+            title: "Result Meaning",
+            body: [
+              "The score summarizes the run, while the chips split triggered findings by critical, warning, optimization, and passed counts.",
+              "Finding cards show the rule name, universal rule identifier, severity, and description so you can connect the result back to the catalog.",
+              "A clean run means no selected rule conditions matched the submitted facts; it does not mean unselected domains or filtered-out rules were tested."
+            ]
+          },
+          {
+            title: "Operator Workflow",
+            body: [
+              "Start with a domain sample, run it once, then change one fact at a time so you can see which fact causes each finding.",
+              "Use Rule Catalog Details to understand the exact condition and remediation for a finding before deciding whether to change the payload or request an override.",
+              "After important test runs, open Audit Runs to copy the run identifier and keep evidence of the test result."
+            ],
+            tone: "flow"
+          }
+        ]
+      },
+      scenarios: {
+        intro: "Scenarios provide ready-made demonstrations of common AI governance states. They are useful when someone needs to understand the engine quickly, compare weak and strong configurations, or verify that the runtime still produces expected findings after a code or catalog change.",
+        sections: [
+          {
+            title: "Scenario List",
+            body: [
+              "Each scenario includes a title, short business description, provider, rule domain, tags, and a fixed facts payload.",
+              "Unoptimized scenarios intentionally include poor settings, missing controls, or risky behavior so findings are easy to see.",
+              "The optimized scenario demonstrates a healthier configuration and is useful as a comparison target."
+            ]
+          },
+          {
+            title: "Preview Panel",
+            body: [
+              "Selecting a scenario updates the preview without running the engine, so you can inspect the exact facts before submitting them.",
+              "Boolean values are highlighted because true or false settings often control whether a rule triggers.",
+              "Provider and rule domain are part of the scenario, so the run is targeted and repeatable."
+            ]
+          },
+          {
+            title: "Run Result",
+            body: [
+              "Run Selected Scenario submits the previewed facts to the same deterministic URF endpoint used elsewhere in the frontend.",
+              "The score ring, severity chips, passed count, and finding cards explain the outcome in a readable format.",
+              "The run is also written to audit storage, which makes scenarios useful for demos, release checks, and operator training evidence."
+            ]
+          },
+          {
+            title: "How To Use Scenarios",
+            body: [
+              "Run a failing scenario first to learn what a violation looks like, then run the optimized scenario to compare the difference.",
+              "Use the finding IDs from a scenario to open matching rules in Rule Catalog and read the full condition and remediation.",
+              "When adding new rules, add or update scenarios so future users can see the new behavior without inventing payloads."
+            ],
+            tone: "flow"
+          }
+        ]
+      },
+      catalog: {
+        intro: "The Rule Catalog is the inspection area for understanding what the engine knows. It lists executable URF rules and provides a Details modal so each rule can be understood before it is tested, overridden, documented, or used in production decisions.",
+        sections: [
+          {
+            title: "Table Columns",
+            body: [
+              "Rule shows the universal rule identifier and the human-readable source rule name.",
+              "Type identifies the domain, Provider identifies the provider or universal scope, Severity identifies importance, and Category groups the control area.",
+              "Details opens the full rule explanation instead of forcing the user to read raw catalog files."
+            ]
+          },
+          {
+            title: "Details Modal",
+            body: [
+              "Purpose and Scope explain why the rule exists, what domain it belongs to, what provider it covers, and how it is categorized.",
+              "Condition Logic shows the exact structured condition the engine evaluates against submitted facts.",
+              "When Condition Matches, When Condition Does Not Match, and Remediation explain what the engine reports and what the operator should do next."
+            ]
+          },
+          {
+            title: "Governance Metadata",
+            body: [
+              "Governance data explains ownership, review, approval, or policy metadata attached to the rule when available.",
+              "Telemetry shows measurement metadata that can connect the rule to observability or runtime tracking.",
+              "Business Impact and Runtime explain operational consequences and execution metadata, which helps reviewers understand risk and behavior."
+            ]
+          },
+          {
+            title: "Catalog Workflow",
+            body: [
+              "Filter by domain or provider, open Details for the rule you care about, then copy the rule ID into a test, audit review, or governance request.",
+              "Use this page before asking for an override, because the Details modal often explains the remediation that should be tried first.",
+              "If a rule appears unclear, the catalog data should be improved because operators rely on this page as the rule reference."
+            ],
+            tone: "flow"
+          }
+        ]
+      },
+      "self-tests": {
+        intro: "Self Tests check whether migrated rule domains can still be exercised and measured. They are not a replacement for business acceptance testing, but they quickly show coverage and throughput across token, agent, enterprise automation, workforce skill, SecurityTuning, OpenAITuning, or the complete rule set.",
+        sections: [
+          {
+            title: "Controls",
+            body: [
+              "Domain selects which self-test route to run; All Rules executes the combined benchmark across every configured deterministic ruleset.",
+              "Iterations repeats the benchmark so you can smooth out timing noise and observe throughput under repeated execution.",
+              "Detail switches between a compact summary and per-rule information for deeper troubleshooting."
+            ]
+          },
+          {
+            title: "Coverage Meaning",
+            body: [
+              "Coverage indicates how many rules are exercised by the available test payloads and scenarios.",
+              "Low coverage does not always mean the engine is broken; it may mean there are not enough test cases for that rule family yet.",
+              "Per-rule detail helps identify which rules need additional examples, sample facts, or scenario payloads."
+            ]
+          },
+          {
+            title: "Performance Meaning",
+            body: [
+              "Throughput numbers show how many evaluations or rules the runtime processes per second during the benchmark.",
+              "Use repeated iterations when comparing performance before and after catalog expansion or rule-condition changes.",
+              "Large drops in throughput should be investigated before deploying the changed catalog or runtime."
+            ]
+          },
+          {
+            title: "When To Run",
+            body: [
+              "Run Self Tests after importing catalog changes, editing rule metadata, porting rules from AIRulesEngineA, or changing condition evaluation code.",
+              "Run All Rules before demos or releases to prove every configured domain can be reached from the compatibility API.",
+              "Use the result as an engineering signal, then use Rule Testing and Scenarios for human-readable behavior checks."
+            ],
+            tone: "flow"
+          }
+        ]
+      },
+      "rule-monitor": {
+        intro: "Rule Monitor is the continuous improvement workspace. It checks rule health, tracks latest research sources, and creates reviewable improvement proposals before anyone changes production rules.",
+        sections: [
+          {
+            title: "What It Checks",
+            body: [
+              "Rule health checks whether a rule has executable conditions, actions, documentation, and monitored warning signals.",
+              "Research updates track current AI innovation, model guidance, security frameworks, and GRC control sources.",
+              "Improvement proposals connect unhealthy rules to evidence and describe the change that should be reviewed."
+            ]
+          },
+          {
+            title: "Review Workflow",
+            body: [
+              "Run the monitor, review broken and stale rules first, then inspect proposed changes and evidence URLs.",
+              "Approve or reject proposals only after tests and source evidence support the change.",
+              "Use Audit Runs to compare before and after behavior when a rule fix is implemented."
+            ],
+            tone: "flow"
+          },
+          {
+            title: "Safety Boundary",
+            body: [
+              "The monitor does not rewrite the catalog by itself.",
+              "Critical security and compliance rules should keep a human approval gate.",
+              "Latest AI guidance should become executable rules only after deterministic evaluation and regression testing."
+            ]
+          }
+        ]
+      },
+      audit: {
+        intro: "Audit Runs provide the evidence trail for what the system did. This page exposes persisted audit records so a user can reproduce evaluations, review governance activity, connect findings to run identifiers, and confirm that important operations are not happening invisibly.",
+        sections: [
+          {
+            title: "What Gets Recorded",
+            body: [
+              "Rule evaluations record the selected facts, filters, evaluated rule counts, findings, score, and status when available.",
+              "Agent report runs can record specialist or supervisor activity, deterministic findings, recommendations, and tool-call summaries.",
+              "Governance and catalog lifecycle operations can record approval checks, override activity, import validation, and operation status."
+            ]
+          },
+          {
+            title: "How To Read Records",
+            body: [
+              "Run kind tells you what type of operation occurred, status tells you whether it succeeded, and run_id is the stable reference.",
+              "Timestamps show when the operation happened, while payload fields provide the detail needed for debugging or evidence review.",
+              "The page currently shows raw JSON because audit records are often used for exact troubleshooting and export."
+            ]
+          },
+          {
+            title: "Useful Patterns",
+            body: [
+              "After a scenario or rule test, open Audit Runs and confirm a new record appears near the top.",
+              "Copy the run_id when discussing a finding so another reviewer can retrieve or compare the same evaluation.",
+              "If a run is missing, repeat the operation and check whether the frontend showed an error before audit storage was reached."
+            ],
+            tone: "flow"
+          },
+          {
+            title: "Why It Matters",
+            body: [
+              "Audit records make rule-driven decisions reviewable instead of relying only on what appeared in the browser.",
+              "They support governance requirements by keeping evidence of evaluations, approvals, exceptions, and catalog operations.",
+              "They also help developers reproduce bugs because the exact run data can be compared with the rule catalog."
+            ]
+          }
+        ]
+      },
+      governance: {
+        intro: "Governance is where policy exceptions and approval decisions are made visible. It separates operational testing from control decisions so users can see which rules have exceptions, which actions require approval, and who decided a high-impact action should proceed.",
+        sections: [
+          {
+            title: "Overrides",
+            body: [
+              "Overrides document temporary or scoped exceptions to normal rule behavior, usually with a rule ID, reason, requester, scope, status, and timestamps.",
+              "An override should explain why the standard rule outcome cannot be followed right now and what boundary keeps the exception controlled.",
+              "Operators should review overrides before assuming a missing or suppressed finding means the underlying risk disappeared."
+            ]
+          },
+          {
+            title: "Approvals",
+            body: [
+              "Approvals document review decisions for high-impact actions such as disabling a rule, accepting a risk, or applying a sensitive change.",
+              "Approval records include action type, requester, payload, decision status, decision maker, and reason when available.",
+              "Pending approvals should be resolved before relying on a governance-sensitive operation in production."
+            ]
+          },
+          {
+            title: "Guardrail Checks",
+            body: [
+              "Guardrail checks decide whether an action can proceed directly or needs explicit approval first.",
+              "This keeps risky operations visible and creates a record that can be inspected later through the governance and audit APIs.",
+              "The current page shows raw governance state so reviewers can verify the exact records without losing detail."
+            ]
+          },
+          {
+            title: "Review Workflow",
+            body: [
+              "Review overrides first, then approvals, then Audit Runs to understand both the requested exception and the recorded decision path.",
+              "Use Rule Catalog Details to understand the rule purpose before approving or rejecting an exception.",
+              "Expired, unclear, or broad exceptions should be tightened because governance data is part of the system's control surface."
+            ],
+            tone: "flow"
+          }
+        ]
+      },
+      "token-docs": {
+        intro: "Token Rules documentation explains the cost, latency, model-routing, context-size, prompt-caching, structured-output, and provider-specific controls used to evaluate token efficiency.",
+        sections: [
+          {
+            title: "Purpose",
+            body: [
+              "Use this page when you need to understand why a token rule exists before running a test or accepting a finding.",
+              "The page explains which facts token rules use, how those facts map to waste or control gaps, and how findings should be interpreted.",
+              "It is the best starting point for chatbot, RAG, summarization, extraction, batch, and high-volume API cost reviews."
+            ]
+          },
+          {
+            title: "How To Use It",
+            body: [
+              "Read the governance purpose first, then look at common facts so you know which input values to submit in Rule Testing.",
+              "Run the Token Sample, inspect findings, then open Rule Catalog Details for exact rule condition logic.",
+              "Use Audit Runs to preserve evidence for important token optimization decisions."
+            ],
+            tone: "flow"
+          }
+        ]
+      },
+      "agent-docs": {
+        intro: "Agent Rules documentation explains how AIRulesEngineO evaluates autonomous AI systems that use tools, memory, planning loops, handoffs, and external actions.",
+        sections: [
+          {
+            title: "Purpose",
+            body: [
+              "Use this page to understand controls for iteration limits, tool permissions, observability, guardrails, memory, and orchestration.",
+              "Agent findings often represent operational risk because a tool-using system can repeatedly act, call APIs, write data, or affect users.",
+              "The page helps separate normal agent tuning issues from safety, governance, and production-readiness blockers."
+            ]
+          },
+          {
+            title: "How To Use It",
+            body: [
+              "Start with Agent Sample in Rule Testing, then adjust one control such as max iterations, guardrails, or tool count.",
+              "Use Rule Catalog Details to read the rule condition and remediation before changing an agent design.",
+              "Use Governance when an agent must temporarily run with a known missing control."
+            ],
+            tone: "flow"
+          }
+        ]
+      },
+      "enterprise-docs": {
+        intro: "Enterprise Rules documentation explains the organization-level controls needed for AI automation, including approval, audit, compliance, control mapping, legal review, privacy review, and human oversight.",
+        sections: [
+          {
+            title: "Purpose",
+            body: [
+              "Use this page when an AI workflow can affect enterprise systems, regulated processes, customer outcomes, employees, finances, or compliance evidence.",
+              "Enterprise findings are not only coding issues; many represent missing process controls, accountable owners, approvals, or evidence.",
+              "The page explains the special enterprise facts and how to interpret high-impact governance findings."
+            ]
+          },
+          {
+            title: "How To Use It",
+            body: [
+              "Run the Enterprise Sample, read the generated findings, then open Rule Catalog Details for the matching enterprise rule.",
+              "Review the Governance page before accepting an enterprise exception, because enterprise gaps often need approval and expiration.",
+              "Keep the audit run ID with review notes so the enterprise decision can be reproduced later."
+            ],
+            tone: "flow"
+          }
+        ]
+      },
+      "workforce-docs": {
+        intro: "Workforce Rules documentation explains how AIRulesEngineO evaluates role readiness, AI skill gaps, training needs, and human capability risks created by AI adoption.",
+        sections: [
+          {
+            title: "Purpose",
+            body: [
+              "Use this page to understand how employee role and skill facts become readiness findings.",
+              "Workforce rules are intended for training, staffing, oversight, and safe adoption planning rather than hidden performance decisions.",
+              "The page explains how role expectations, skill scores, and governed action should be interpreted."
+            ]
+          },
+          {
+            title: "How To Use It",
+            body: [
+              "Run the Workforce Sample, adjust role or skill values, and observe which readiness findings change.",
+              "Use Rule Catalog Details to understand the rule before assigning training or changing responsibility.",
+              "Use Audit Runs and Governance when workforce findings affect access, approval authority, or role assignment."
+            ],
+            tone: "flow"
+          }
+        ]
+      },
+      "api-reference": {
+        intro: "Testing API maps frontend features to backend routes. It helps a user understand which endpoints support catalog browsing, rule evaluation, compatibility with AIRulesEngineA-style routes, agent reports, catalog import validation, governance checks, and audit review.",
+        sections: [
+          {
+            title: "Catalog And Rule Routes",
+            body: [
+              "Catalog routes list configured catalogs, catalog metadata, provider coverage, domain coverage, and executable rule records.",
+              "Rule browse routes support filters such as provider, rule type, severity, category, tag, limit, and offset.",
+              "Claude-compatible routes expose token, agent, enterprise, and workforce catalogs using endpoint shapes expected by the migrated project. OpenAITuning and SecurityTuning are exposed through the URF catalog and evaluation routes."
+            ]
+          },
+          {
+            title: "Evaluation Routes",
+            body: [
+              "URF evaluation routes run deterministic rules directly against facts and are used by the workbench scenarios and rule testing screens.",
+              "Compatibility evaluation routes keep AIRulesEngineA-style token, agent, enterprise, and workforce clients working against AIRulesEngineO.",
+              "Agent routes add specialist or supervisor reporting on top of deterministic findings rather than replacing deterministic rule results."
+            ]
+          },
+          {
+            title: "Lifecycle And Governance Routes",
+            body: [
+              "Catalog import validation routes check JSON, Markdown, and DOCX sources and report unsupported operators before catalog lifecycle changes.",
+              "Rule edit routes patch, clone, or delete persisted metadata overrides without rewriting the source catalog package.",
+              "Governance, approval, guardrail, and audit routes expose exception handling and evidence storage needed for production operation."
+            ]
+          },
+          {
+            title: "How To Use With Swagger",
+            body: [
+              "Open Swagger UI when you need to execute an endpoint directly, inspect request schemas, or copy example payloads.",
+              "Use this page to choose the right endpoint family first, then use Swagger for detailed request and response testing.",
+              "When a frontend action behaves unexpectedly, compare the endpoint listed here with the same call in Swagger to isolate data or UI issues."
+            ],
+            tone: "flow"
+          }
+        ]
+      }
+    };
+
+    async function api(path, options) {
+      const response = await fetch(path, options);
+      if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
+      return response.json();
+    }
+
+    function renderGuideSection(section) {
+      const body = section.body.map((text) => `<p>${text}</p>`).join("");
+      return `<article class="guide-card ${section.tone === "flow" ? "guide-flow" : ""}">
+        <h3>${section.title}</h3>
+        ${body}
+        ${section.note ? `<div class="guide-note">${section.note}</div>` : ""}
+      </article>`;
+    }
+
+    function renderExplainer(view, title) {
+      const guide = explainers[view];
+      $("explainer-title").textContent = `${title} Guide`;
+      $("explainer-list").innerHTML = `
+        <p class="guide-intro">${guide.intro}</p>
+        <div class="guide-grid">${guide.sections.map(renderGuideSection).join("")}</div>
+      `;
+    }
+
+    function setView(view) {
+      document.querySelectorAll(".view").forEach((el) => el.classList.toggle("active", el.id === view));
+      document.querySelectorAll(".nav-link[data-view]").forEach((el) => el.classList.toggle("active", el.dataset.view === view));
+      const titles = {
+        dashboard: "Dashboard",
+        evaluator: "Evaluator",
+        testing: "Rule Testing",
+        scenarios: "Scenarios",
+        catalog: "Rule Catalog",
+        "self-tests": "Self Tests",
+        "rule-monitor": "Rule Monitor",
+        audit: "Audit Runs",
+        governance: "Governance",
+        "token-docs": "Token Rules",
+        "agent-docs": "Agent Rules",
+        "enterprise-docs": "Enterprise Rules",
+        "workforce-docs": "Workforce Rules",
+        "api-reference": "Testing API"
+      };
+      $("page-title").innerHTML = `${titles[view]} <span class="subtitle">AIRulesEngineO runtime console</span>`;
+      renderExplainer(view, titles[view]);
+    }
+
+    function renderScenarios() {
+      $("scenario-list").innerHTML = scenarios.map((scenario) => `
+        <button class="scenario ${scenario.id === selectedScenario.id ? "active" : ""}" data-scenario="${scenario.id}">
+          <span class="scenario-title">${scenario.title}</span>
+          <span class="scenario-desc">${scenario.description}</span>
+          <span class="tags">${scenario.tags.map((tag) => `<span class="tag">${tag}</span>`).join("")}</span>
+        </button>
+      `).join("");
+      document.querySelectorAll("[data-scenario]").forEach((el) => {
+        el.addEventListener("click", () => {
+          selectedScenario = scenarios.find((scenario) => scenario.id === el.dataset.scenario);
+          renderScenarios();
+          renderSelectedScenario();
+        });
+      });
+    }
+
+    function renderSelectedScenario() {
+      const facts = Object.entries(selectedScenario.facts).map(([name, value]) => `
+        <div class="fact"><span class="fact-name">${name}</span><span class="fact-value ${value === false ? "false" : value === true ? "true" : ""}">${JSON.stringify(value)}</span></div>
+      `).join("");
+      $("selected-scenario").innerHTML = `
+        <div class="scenario-title">${selectedScenario.title}</div>
+        <div class="scenario-desc" style="margin-top:6px;">${selectedScenario.description}</div>
+        <div class="facts">${facts}</div>
+      `;
+    }
+
+    function renderEvaluationResult(target, result, title) {
+      const evaluation = result.evaluation;
+      const findings = evaluation.findings || [];
+      const counts = findings.reduce((acc, finding) => {
+        acc[finding.severity] = (acc[finding.severity] || 0) + 1;
+        return acc;
+      }, {});
+      target.innerHTML = `
+        <div class="score-card">
+          <div class="score-ring" style="--score:${evaluation.score}">
+            <div class="score-text">${evaluation.score}<span class="score-label">SCORE</span></div>
+          </div>
+          <div>
+            <h2>${title}</h2>
+            <div class="muted">${evaluation.total_count} rules evaluated. Run ID ${result.run_id || "n/a"}.</div>
+            <div class="chips">
+              <span class="chip critical">${counts.critical || 0} Critical</span>
+              <span class="chip warning">${counts.warning || 0} Warning</span>
+              <span class="chip optimization">${counts.optimization || 0} Optimization</span>
+              <span class="chip passed">${evaluation.passed_count} Passed</span>
+            </div>
+          </div>
+        </div>
+        <div class="findings">
+          ${findings.slice(0, 8).map((finding) => `
+            <div class="finding">
+              <div class="finding-head">
+                <div>
+                  <div class="finding-title">${finding.name}</div>
+                  <div class="finding-id">${finding.universal_rule_id}</div>
+                </div>
+                <span class="chip ${finding.severity}">${finding.severity}</span>
+              </div>
+              <p>${finding.description}</p>
+            </div>
+          `).join("") || '<div class="muted">No violations found for this scenario.</div>'}
+        </div>
+      `;
+    }
+
+    function shortJson(value) {
+      return JSON.stringify(value, null, 2);
+    }
+
+    function actionSummary(actions) {
+      if (!actions || !actions.length) return '<div class="muted">None configured.</div>';
+      return actions.map((action) => `
+        <div class="finding">
+          <div class="finding-title">${action.type || "action"}</div>
+          <p>${action.message || action.action || "No message supplied."}</p>
+          <pre class="json-box" style="max-height:180px; margin-top:10px;">${shortJson(action)}</pre>
+        </div>
+      `).join("");
+    }
+
+    function remediationSummary(remediation) {
+      if (!remediation || !remediation.length) return '<div class="muted">No remediation attached.</div>';
+      return remediation.map((item) => `
+        <div class="finding">
+          <div class="finding-title">${item.recommendation || "Recommendation"}</div>
+          <p>${item.estimated_savings || ""}</p>
+          <p>${item.implementation_hint || ""}</p>
+          ${item.documentation_url ? `<p>${item.documentation_url}</p>` : ""}
+        </div>
+      `).join("");
+    }
+
+    function showRuleDetails(ruleId) {
+      const rule = loadedRules.find((item) => item.universal_rule_id === ruleId);
+      if (!rule) return;
+      $("rule-modal-title").textContent = rule.name;
+      $("rule-modal-subtitle").textContent = `${rule.universal_rule_id} · source ${rule.source_rule_id}`;
+      $("rule-modal-body").innerHTML = `
+        <div class="detail-grid">
+          <div class="detail-card"><div class="detail-label">Purpose</div><div class="detail-text">${rule.description}</div></div>
+          <div class="detail-card"><div class="detail-label">Scope</div><div class="detail-text">${rule.rule_type} · ${rule.provider} · ${rule.category}</div></div>
+          <div class="detail-card"><div class="detail-label">Severity / Priority</div><div class="detail-text"><span class="chip ${rule.severity}">${rule.severity}</span> Priority ${rule.priority}</div></div>
+          <div class="detail-card"><div class="detail-label">Status</div><div class="detail-text">${rule.enabled ? "Enabled" : "Disabled"} · ${rule.source_catalog}</div></div>
+        </div>
+        <div class="detail-card"><div class="detail-label">Tags</div><div class="tags">${(rule.tags || []).map((tag) => `<span class="tag">${tag}</span>`).join("") || '<span class="muted">None</span>'}</div></div>
+        <div class="detail-card"><div class="detail-label">Condition Logic</div><pre class="json-box">${shortJson(rule.condition)}</pre></div>
+        <div class="detail-card"><div class="detail-label">When Condition Matches</div>${actionSummary(rule.then_actions)}</div>
+        <div class="detail-card"><div class="detail-label">When Condition Does Not Match</div>${actionSummary(rule.else_actions)}</div>
+        <div class="detail-card"><div class="detail-label">Remediation</div>${remediationSummary(rule.remediation)}</div>
+        <div class="detail-grid">
+          <div class="detail-card"><div class="detail-label">Governance</div><pre class="json-box">${shortJson(rule.governance || {})}</pre></div>
+          <div class="detail-card"><div class="detail-label">Telemetry</div><pre class="json-box">${shortJson(rule.telemetry || {})}</pre></div>
+          <div class="detail-card"><div class="detail-label">Business Impact</div><pre class="json-box">${shortJson(rule.business_impact || {})}</pre></div>
+          <div class="detail-card"><div class="detail-label">Runtime</div><pre class="json-box">${shortJson(rule.runtime || {})}</pre></div>
+        </div>
+      `;
+      $("rule-modal").classList.add("open");
+    }
+
+    function closeRuleDetails() {
+      $("rule-modal").classList.remove("open");
+    }
+
+    async function runScenario() {
+      $("scenario-result").innerHTML = '<div class="muted">Running evaluation...</div>';
+      const result = await api("/evaluate/urf", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({
+          provider: selectedScenario.provider,
+          rule_type: selectedScenario.rule_type,
+          facts: selectedScenario.facts
+        })
+      });
+      renderEvaluationResult($("scenario-result"), result, `${selectedScenario.title} — ${selectedScenario.rule_type}`);
+      loadAudit();
+    }
+
+    async function runManual() {
+      try {
+        const facts = JSON.parse($("manual-facts").value);
+        const result = await api("/evaluate/urf", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({rule_type: $("manual-domain").value, facts})
+        });
+        $("manual-result").textContent = pretty(result);
+        loadAudit();
+      } catch (error) {
+        $("manual-result").textContent = error.message;
+      }
+    }
+
+    function currentRuleTestPayload() {
+      const payload = {
+        facts: JSON.parse($("test-facts").value)
+      };
+      const domain = $("test-domain").value;
+      const provider = $("test-provider").value.trim();
+      const severity = $("test-severity").value;
+      const category = $("test-category").value.trim();
+      const tags = $("test-tags").value.split(",").map((tag) => tag.trim()).filter(Boolean);
+      if (domain) payload.rule_type = domain;
+      if (provider) payload.provider = provider;
+      if (severity) payload.severity = severity;
+      if (category) payload.category = category;
+      if (tags.length) payload.tags = tags;
+      return payload;
+    }
+
+    async function runRuleTest() {
+      try {
+        $("test-result").innerHTML = '<div class="muted">Running rule test...</div>';
+        const payload = currentRuleTestPayload();
+        const result = await api("/evaluate/urf", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify(payload)
+        });
+        renderEvaluationResult($("test-result"), result, payload.rule_type || "All configured rule domains");
+        loadAudit();
+      } catch (error) {
+        $("test-result").innerHTML = `<div class="finding"><div class="finding-title">Rule test failed</div><p>${error.message}</p></div>`;
+      }
+    }
+
+    async function runSelfTest() {
+      const domain = $("self-test-domain").value;
+      const iterations = $("self-test-iterations").value || "1";
+      const detail = $("self-test-detail").value;
+      const paths = {
+        token: "/api/test/rules",
+        agent: "/api/agent/test/rules",
+        enterprise: "/api/enterprise/test/rules",
+        workforce: "/api/workforce/test/rules",
+        all: "/api/test/rules/all"
+      };
+      $("self-test-result").textContent = "Running coverage benchmark...";
+      try {
+        let data;
+        if (domain === "openai-tuning" || domain === "security-tuning") {
+          data = await api("/evaluate/urf", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({
+              provider: domain === "openai-tuning" ? "openai" : "universal",
+              rule_type: domain,
+              facts: domain === "openai-tuning" ? {
+                is_coding_workflow: true,
+                is_reasoning_workflow: true,
+                is_tool_heavy: true,
+                api_surface: "responses",
+                model: "gpt-5.5",
+                reasoning_effort: "medium",
+                task_complexity: "complex",
+                tool_count: 24,
+                prompt_cache_key_configured: true,
+                cached_token_ratio: 0.4,
+                evals_completed: true,
+                structured_outputs_enabled: true,
+                compaction_strategy_present: true,
+                tool_search_enabled: true
+              } : sampleFacts["security-tuning"]
+            })
+          });
+        } else {
+          data = await api(`${paths[domain]}?iterations=${encodeURIComponent(iterations)}&detail=${encodeURIComponent(detail)}`);
+        }
+        $("self-test-result").textContent = pretty(data);
+      } catch (error) {
+        $("self-test-result").textContent = error.message;
+      }
+    }
+
+    function loadSample(domain) {
+      $("test-domain").value = domain;
+      $("test-provider").value = domain === "token" || domain === "agent" || domain === "openai-tuning" ? "openai" : "universal";
+      $("test-severity").value = "";
+      $("test-category").value = "";
+      $("test-tags").value = "";
+      $("test-facts").value = pretty(sampleFacts[domain]);
+    }
+
+    async function loadHealth() {
+      try {
+        const health = await api("/ready");
+        $("api-status").textContent = `API Connected · ${health.catalog_rule_count} rules`;
+        $("status-dot").classList.add("ok");
+      } catch {
+        $("api-status").textContent = "API Offline";
+        $("status-dot").classList.remove("ok");
+      }
+    }
+
+    async function loadDashboard() {
+      const catalogs = await api("/catalogs");
+      configuredCatalogs = catalogs.catalogs;
+      const catalog = catalogs.catalogs[0];
+      $("stats").innerHTML = `
+        <div class="stat"><div class="stat-value">${catalogs.catalogs.length}</div><div class="stat-label">Configured Catalogs</div></div>
+        <div class="stat"><div class="stat-value">${catalog.rule_count}</div><div class="stat-label">Total Rules</div></div>
+        <div class="stat"><div class="stat-value">${catalog.enabled_count}</div><div class="stat-label">Enabled Rules</div></div>
+        <div class="stat"><div class="stat-value">${Object.keys(catalog.by_type).length}</div><div class="stat-label">Rule Domains</div></div>
+      `;
+      $("catalog-list").innerHTML = catalogs.catalogs.map((item) => `
+        <div class="finding">
+          <div class="finding-head">
+            <div>
+              <div class="finding-title">${item.id}</div>
+              <div class="finding-id">${item.version} · ${item.generated_from}</div>
+            </div>
+            <span class="chip passed">${item.rule_count} rules</span>
+          </div>
+          <p>${item.enabled_count} enabled rules across ${Object.keys(item.by_type).length} domains and ${Object.keys(item.by_provider).length} providers.</p>
+        </div>
+      `).join("");
+      $("test-catalog").innerHTML = catalogs.catalogs.map((item) => `<option value="${item.id}">${item.id} · ${item.rule_count} rules</option>`).join("");
+      $("coverage").innerHTML = Object.entries(catalog.by_type).map(([type, count]) => `
+        <div class="finding"><div class="finding-title">${type}</div><p>${count} active catalog rules</p></div>
+      `).join("");
+    }
+
+    async function loadRules() {
+      try {
+        const params = new URLSearchParams({limit: "50"});
+        const domain = $("catalog-domain").value;
+        const provider = $("catalog-provider").value.trim();
+        if (domain) params.set("rule_type", domain);
+        if (provider) params.set("provider", provider);
+        const data = await api(`/catalogs/urf-default/rules?${params.toString()}`);
+        loadedRules = data.rules;
+        $("rules-table").innerHTML = data.rules.map((rule) => `
+          <tr>
+            <td>${rule.universal_rule_id}<br><span class="muted">${rule.name}</span></td>
+            <td>${rule.rule_type}</td>
+            <td>${rule.provider}</td>
+            <td><span class="chip ${rule.severity}">${rule.severity}</span></td>
+            <td>${rule.category}</td>
+            <td><button class="small-button" data-rule-details="${rule.universal_rule_id}">Details</button></td>
+          </tr>
+        `).join("") || '<tr><td colspan="6"><span class="muted">No rules match the current filters.</span></td></tr>';
+        document.querySelectorAll("[data-rule-details]").forEach((button) => {
+          button.addEventListener("click", () => showRuleDetails(button.dataset.ruleDetails));
+        });
+      } catch (error) {
+        loadedRules = [];
+        $("rules-table").innerHTML = `
+          <tr>
+            <td colspan="6">
+              <div class="finding">
+                <div class="finding-title">Rule catalog failed to load</div>
+                <p>${error.message}</p>
+              </div>
+            </td>
+          </tr>
+        `;
+      }
+    }
+
+    async function loadAudit() {
+      const data = await api("/audit/runs?limit=20");
+      $("audit-json").textContent = pretty(data);
+      $("recent-audit").innerHTML = data.runs.slice(0, 5).map((run) => `
+        <div class="finding"><div class="finding-title">${run.kind} · ${run.status}</div><p>${run.run_id}</p></div>
+      `).join("") || '<div class="muted">No audit runs yet.</div>';
+    }
+
+    async function loadGovernance() {
+      $("overrides-json").textContent = pretty(await api("/overrides"));
+      $("approvals-json").textContent = pretty(await api("/approvals"));
+    }
+
+    function renderRuleMonitor(runData, healthData, researchData, proposalData) {
+      const summary = runData?.summary?.health || {healthy: 0, needs_review: 0, stale: 0, broken: 0};
+      $("rule-monitor-summary").innerHTML = `
+        <div class="finding">
+          <div class="finding-head">
+            <div>
+              <div class="finding-title">${runData?.run?.summary || "Monitor has not run yet."}</div>
+              <div class="finding-id">${runData?.run?.run_id || "No run id"}</div>
+            </div>
+          </div>
+          <p>Healthy: ${summary.healthy || 0} · Needs review: ${summary.needs_review || 0} · Stale: ${summary.stale || 0} · Broken: ${summary.broken || 0}</p>
+        </div>
+      `;
+      $("rule-health-list").innerHTML = (healthData.health || []).slice(0, 12).map((record) => `
+        <div class="finding">
+          <div class="finding-head">
+            <div>
+              <div class="finding-title">${record.universal_rule_id} · ${record.name}</div>
+              <div class="finding-id">${record.rule_type} · ${record.category}</div>
+            </div>
+            <span class="chip ${record.status === "broken" ? "critical" : record.status === "stale" ? "warning" : "optimization"}">${record.status}</span>
+          </div>
+          <p>${record.reasons.join(" ")}</p>
+          <p>${record.recommended_action}</p>
+        </div>
+      `).join("") || '<div class="muted">No health findings yet.</div>';
+      $("rule-research-list").innerHTML = (researchData.updates || []).map((update) => `
+        <div class="finding">
+          <div class="finding-title">${update.title}</div>
+          <div class="finding-id">${update.source_type} · ${update.domains.join(", ")}</div>
+          <p>${update.summary}</p>
+          <p>${update.recommendation}</p>
+        </div>
+      `).join("") || '<div class="muted">No research updates loaded.</div>';
+      $("rule-proposal-list").innerHTML = (proposalData.proposals || []).slice(0, 12).map((proposal) => `
+        <div class="finding">
+          <div class="finding-head">
+            <div>
+              <div class="finding-title">${proposal.title}</div>
+              <div class="finding-id">${proposal.priority} · ${proposal.status}</div>
+            </div>
+          </div>
+          <p>${proposal.rationale}</p>
+          <p>${proposal.proposed_change}</p>
+        </div>
+      `).join("") || '<div class="muted">No proposals generated.</div>';
+    }
+
+    async function loadRuleMonitor() {
+      const [health, research, proposals] = await Promise.all([
+        api("/rules/health?limit=12"),
+        api("/rules/research-updates"),
+        api("/rules/proposals?limit=12")
+      ]);
+      renderRuleMonitor(null, health, research, proposals);
+    }
+
+    async function runRuleMonitor() {
+      $("rule-monitor-summary").innerHTML = '<div class="muted">Running monitor...</div>';
+      const runData = await api("/rules/review/run", {method: "POST"});
+      const [health, research, proposals] = await Promise.all([
+        api("/rules/health?limit=12"),
+        api("/rules/research-updates"),
+        api("/rules/proposals?limit=12")
+      ]);
+      renderRuleMonitor(runData, health, research, proposals);
+    }
+
+    async function refreshAll() {
+      await loadHealth();
+      await Promise.all([loadDashboard(), loadRules(), loadAudit(), loadGovernance(), loadRuleMonitor()]);
+    }
+
+    document.querySelectorAll(".nav-link[data-view]").forEach((el) => el.addEventListener("click", () => setView(el.dataset.view)));
+    $("refresh").addEventListener("click", refreshAll);
+    $("run-scenario").addEventListener("click", runScenario);
+    $("run-manual").addEventListener("click", runManual);
+    $("run-rule-test").addEventListener("click", runRuleTest);
+    $("run-self-test").addEventListener("click", runSelfTest);
+    $("run-rule-monitor").addEventListener("click", runRuleMonitor);
+    window.runRuleMonitor = runRuleMonitor;
+    $("close-rule-modal").addEventListener("click", closeRuleDetails);
+    $("rule-modal").addEventListener("click", (event) => {
+      if (event.target.id === "rule-modal") closeRuleDetails();
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") closeRuleDetails();
+    });
+    $("load-token-sample").addEventListener("click", () => loadSample("token"));
+    $("load-agent-sample").addEventListener("click", () => loadSample("agent"));
+    $("load-enterprise-sample").addEventListener("click", () => loadSample("enterprise-automation"));
+    $("load-workforce-sample").addEventListener("click", () => loadSample("workforce-skill"));
+    $("load-openai-tuning-sample").addEventListener("click", () => loadSample("openai-tuning"));
+    $("load-security-tuning-sample").addEventListener("click", () => loadSample("security-tuning"));
+    $("catalog-domain").addEventListener("change", loadRules);
+    $("catalog-provider").addEventListener("input", () => {
+      clearTimeout(window.catalogFilterTimer);
+      window.catalogFilterTimer = setTimeout(loadRules, 250);
+    });
+
+    renderScenarios();
+    renderSelectedScenario();
+    renderExplainer("dashboard", "Dashboard");
+    refreshAll();
+  </script>
+</body>
+</html>

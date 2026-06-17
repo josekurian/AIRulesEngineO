@@ -1,0 +1,2235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>RulesEngine — Token Optimization Console</title>
+<style>
+/* ── Reset & variables ───────────────────────────────────────────────────── */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0f1117;--bg2:#161b27;--bg3:#1e2535;--bg4:#252d3d;
+  --border:#2a3448;--border2:#384056;
+  --accent:#3b82f6;--accent2:#60a5fa;--accent-glow:rgba(59,130,246,0.15);
+  --green:#22c55e;--yellow:#f59e0b;--red:#ef4444;--purple:#a855f7;--cyan:#06b6d4;
+  --text:#e2e8f0;--text2:#94a3b8;--text3:#64748b;
+  --sidebar-w:240px;--header-h:56px;
+  --font:'Inter',system-ui,sans-serif;
+  --radius:8px;--radius-lg:12px;
+}
+body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh;display:flex;flex-direction:column}
+a{color:var(--accent2);text-decoration:none}
+input,select,textarea{font-family:inherit;font-size:13px}
+button{font-family:inherit;cursor:pointer}
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:var(--bg2)}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}
+
+/* ── Layout ──────────────────────────────────────────────────────────────── */
+#app{display:flex;height:100vh;overflow:hidden}
+
+/* ── Sidebar ─────────────────────────────────────────────────────────────── */
+#sidebar{
+  width:var(--sidebar-w);min-width:var(--sidebar-w);
+  background:var(--bg2);border-right:1px solid var(--border);
+  display:flex;flex-direction:column;overflow:hidden;
+}
+.sidebar-logo{
+  padding:18px 20px 14px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:10px;
+}
+.sidebar-logo .logo-icon{
+  width:32px;height:32px;background:var(--accent);border-radius:8px;
+  display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0;
+}
+.sidebar-logo .logo-text{font-size:14px;font-weight:700;color:var(--text);line-height:1.2}
+.sidebar-logo .logo-sub{font-size:10px;color:var(--text3);font-weight:400}
+.sidebar-nav{flex:1;overflow-y:auto;padding:8px 0}
+.nav-section{padding:8px 12px 4px;font-size:10px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.08em}
+.nav-item{
+  display:flex;align-items:center;gap:10px;padding:9px 16px;
+  font-size:13px;color:var(--text2);cursor:pointer;border-radius:6px;margin:1px 8px;
+  transition:background .15s,color .15s;user-select:none;
+}
+.nav-item:hover{background:var(--bg3);color:var(--text)}
+.nav-item.active{background:var(--accent-glow);color:var(--accent2);font-weight:500}
+.nav-item .nav-icon{font-size:15px;width:18px;text-align:center;flex-shrink:0}
+.sidebar-footer{
+  padding:12px 16px;border-top:1px solid var(--border);
+  font-size:11px;color:var(--text3);
+}
+.status-dot{
+  width:7px;height:7px;border-radius:50%;background:var(--green);
+  display:inline-block;margin-right:6px;animation:pulse 2s infinite;
+}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+
+/* ── Main ────────────────────────────────────────────────────────────────── */
+#main{flex:1;display:flex;flex-direction:column;overflow:hidden}
+#topbar{
+  height:var(--header-h);background:var(--bg2);border-bottom:1px solid var(--border);
+  display:flex;align-items:center;padding:0 24px;gap:16px;flex-shrink:0;
+}
+#topbar .page-title{font-size:15px;font-weight:600;color:var(--text)}
+#topbar .page-sub{font-size:12px;color:var(--text3);margin-left:4px}
+#topbar .spacer{flex:1}
+.topbar-btn{
+  background:var(--bg3);border:1px solid var(--border);color:var(--text2);
+  padding:6px 14px;border-radius:6px;font-size:12px;
+  transition:all .15s;
+}
+.topbar-btn:hover{background:var(--bg4);color:var(--text)}
+.topbar-btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.topbar-btn.primary:hover{background:#2563eb}
+#content{flex:1;overflow-y:auto;padding:24px}
+
+/* ── Cards & panels ──────────────────────────────────────────────────────── */
+.card{
+  background:var(--bg2);border:1px solid var(--border);
+  border-radius:var(--radius-lg);padding:20px;
+}
+.card-title{font-size:13px;font-weight:600;color:var(--text);margin-bottom:16px;display:flex;align-items:center;gap:8px}
+.card-title .ct-icon{font-size:16px}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px}
+.grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+
+/* ── Stat cards ──────────────────────────────────────────────────────────── */
+.stat-card{
+  background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);
+  padding:16px 18px;display:flex;flex-direction:column;gap:6px;
+}
+.stat-label{font-size:11px;color:var(--text3);font-weight:500;text-transform:uppercase;letter-spacing:.05em}
+.stat-value{font-size:26px;font-weight:700;color:var(--text);line-height:1}
+.stat-sub{font-size:11px;color:var(--text3)}
+.stat-accent{color:var(--accent2)}
+.stat-green{color:var(--green)}
+.stat-red{color:var(--red)}
+.stat-yellow{color:var(--yellow)}
+
+/* ── Form controls ───────────────────────────────────────────────────────── */
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+.form-row-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:12px}
+.form-row-4{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:12px;margin-bottom:12px}
+.form-group{display:flex;flex-direction:column;gap:5px}
+.form-group label{font-size:11px;font-weight:500;color:var(--text3);text-transform:uppercase;letter-spacing:.05em;display:flex;align-items:center;gap:4px}
+.form-control{
+  background:var(--bg3);border:1px solid var(--border);color:var(--text);
+  padding:8px 10px;border-radius:6px;font-size:13px;transition:border .15s;
+  -webkit-appearance:none;
+}
+.form-control:focus{outline:none;border-color:var(--accent)}
+.form-control::placeholder{color:var(--text3)}
+select.form-control option{background:var(--bg3)}
+.toggle-row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.toggle-item{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text2);cursor:pointer;user-select:none}
+.toggle-item input[type=checkbox]{
+  width:14px;height:14px;accent-color:var(--accent);cursor:pointer;
+}
+.section-divider{border:none;border-top:1px solid var(--border);margin:16px 0;}
+
+/* ── Help buttons ────────────────────────────────────────────────────────── */
+.help-btn{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:15px;height:15px;border-radius:50%;
+  background:var(--bg4);border:1px solid var(--border2);
+  color:var(--text3);font-size:9px;font-weight:700;
+  cursor:pointer;flex-shrink:0;transition:all .15s;line-height:1;
+}
+.help-btn:hover{background:var(--accent);border-color:var(--accent);color:#fff}
+.section-help-btn{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:18px;height:18px;border-radius:50%;
+  background:var(--bg4);border:1px solid var(--border2);
+  color:var(--text3);font-size:10px;font-weight:700;
+  cursor:pointer;flex-shrink:0;transition:all .15s;
+}
+.section-help-btn:hover{background:var(--accent);border-color:var(--accent);color:#fff}
+
+/* ── Help Modal ──────────────────────────────────────────────────────────── */
+#help-backdrop{
+  position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:1000;
+  display:none;align-items:center;justify-content:center;
+  backdrop-filter:blur(2px);
+}
+#help-backdrop.open{display:flex}
+#help-modal{
+  background:var(--bg2);border:1px solid var(--border2);border-radius:var(--radius-lg);
+  width:520px;max-width:95vw;max-height:85vh;overflow-y:auto;
+  box-shadow:0 24px 64px rgba(0,0,0,.6);
+  animation:modal-in .18s ease;
+}
+@keyframes modal-in{from{opacity:0;transform:translateY(-12px)}to{opacity:1;transform:translateY(0)}}
+.modal-header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:18px 22px 14px;border-bottom:1px solid var(--border);
+  position:sticky;top:0;background:var(--bg2);z-index:1;
+}
+.modal-title{font-size:15px;font-weight:700;color:var(--text)}
+.modal-close{
+  background:none;border:none;color:var(--text3);font-size:20px;line-height:1;
+  cursor:pointer;padding:2px 6px;border-radius:4px;transition:all .15s;
+}
+.modal-close:hover{background:var(--bg4);color:var(--text)}
+.modal-body{padding:20px 22px}
+.modal-section{margin-bottom:18px}
+.modal-section:last-child{margin-bottom:0}
+.modal-section-title{
+  font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;
+  color:var(--text3);margin-bottom:8px;
+}
+.modal-desc{font-size:13px;color:var(--text2);line-height:1.7}
+.modal-optimal{
+  background:rgba(34,197,94,.08);border:1px solid rgba(34,197,94,.2);
+  border-radius:7px;padding:10px 14px;
+  font-size:13px;color:var(--green);line-height:1.6;
+}
+.modal-impact{
+  background:var(--accent-glow);border:1px solid rgba(59,130,246,.2);
+  border-radius:7px;padding:10px 14px;
+  font-size:13px;color:var(--accent2);line-height:1.6;
+}
+.modal-example{
+  background:var(--bg3);border-radius:7px;padding:10px 14px;
+  font-size:12px;color:var(--text2);font-family:monospace;line-height:1.6;
+  white-space:pre-wrap;
+}
+
+/* ── Buttons ─────────────────────────────────────────────────────────────── */
+.btn{
+  padding:9px 18px;border-radius:7px;font-size:13px;font-weight:500;
+  border:1px solid transparent;transition:all .15s;display:inline-flex;align-items:center;gap:7px;
+}
+.btn-primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.btn-primary:hover{background:#2563eb}
+.btn-primary:disabled{background:#334155;color:var(--text3);cursor:not-allowed}
+.btn-secondary{background:var(--bg3);color:var(--text2);border-color:var(--border)}
+.btn-secondary:hover{background:var(--bg4);color:var(--text)}
+.btn-green{background:rgba(34,197,94,.1);color:var(--green);border-color:rgba(34,197,94,.3)}
+.btn-green:hover{background:rgba(34,197,94,.2)}
+.btn-danger{background:rgba(239,68,68,.1);color:var(--red);border-color:var(--red)}
+
+/* ── Score ring ──────────────────────────────────────────────────────────── */
+.score-ring{
+  position:relative;display:inline-flex;align-items:center;justify-content:center;
+}
+.score-ring svg{transform:rotate(-90deg)}
+.score-ring .score-text{position:absolute;text-align:center;}
+.score-ring .score-num{font-size:22px;font-weight:800;line-height:1}
+.score-ring .score-label{font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:.05em}
+
+/* ── Severity badges ─────────────────────────────────────────────────────── */
+.badge{
+  display:inline-flex;align-items:center;gap:4px;
+  padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600;
+}
+.badge-critical{background:rgba(239,68,68,.15);color:var(--red)}
+.badge-warning{background:rgba(245,158,11,.15);color:var(--yellow)}
+.badge-optimization{background:rgba(168,85,247,.15);color:var(--purple)}
+.badge-info{background:rgba(6,182,212,.15);color:var(--cyan)}
+.badge-pass{background:rgba(34,197,94,.15);color:var(--green)}
+
+/* ── Violation cards ─────────────────────────────────────────────────────── */
+.violation-card{
+  background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);
+  padding:14px 16px;margin-bottom:8px;border-left:3px solid var(--border2);
+}
+.violation-card.sev-critical{border-left-color:var(--red)}
+.violation-card.sev-warning{border-left-color:var(--yellow)}
+.violation-card.sev-optimization{border-left-color:var(--purple)}
+.violation-card.sev-info{border-left-color:var(--cyan)}
+.vc-header{display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap}
+.vc-id{font-size:10px;color:var(--text3);font-family:monospace;background:var(--bg4);padding:1px 6px;border-radius:3px}
+.vc-name{font-size:13px;font-weight:600;color:var(--text);flex:1}
+.vc-desc{font-size:12px;color:var(--text2);margin-bottom:8px}
+.vc-rec{font-size:12px;color:var(--accent2);padding:8px 10px;background:var(--accent-glow);border-radius:5px;margin-bottom:6px}
+.vc-savings{font-size:11px;color:var(--green);display:flex;align-items:center;gap:4px}
+.vc-hint{
+  font-size:11px;color:var(--text3);font-family:monospace;
+  background:var(--bg);padding:8px 10px;border-radius:5px;white-space:pre-wrap;margin-top:6px;
+  display:none;
+}
+.vc-hint.show{display:block}
+.vc-toggle{font-size:11px;color:var(--accent2);cursor:pointer;background:none;border:none;padding:0;margin-top:4px}
+
+/* ── Provider score bars ─────────────────────────────────────────────────── */
+.provider-bar-row{
+  display:flex;align-items:center;gap:12px;padding:10px 0;
+  border-bottom:1px solid var(--border);
+}
+.provider-bar-row:last-child{border-bottom:none}
+.pb-rank{font-size:12px;color:var(--text3);width:20px;text-align:center;font-weight:700}
+.pb-name{font-size:13px;color:var(--text);width:220px;flex-shrink:0}
+.pb-bar-wrap{flex:1;height:8px;background:var(--bg4);border-radius:4px;overflow:hidden}
+.pb-bar{height:100%;border-radius:4px;transition:width .6s ease}
+.pb-score{font-size:13px;font-weight:700;width:52px;text-align:right}
+
+/* ── Rule table ──────────────────────────────────────────────────────────── */
+.rtable{width:100%;border-collapse:collapse;font-size:12px}
+.rtable th{
+  text-align:left;padding:8px 12px;font-size:10px;font-weight:600;
+  color:var(--text3);text-transform:uppercase;letter-spacing:.05em;
+  background:var(--bg3);border-bottom:1px solid var(--border);position:sticky;top:0;
+}
+.rtable td{padding:10px 12px;border-bottom:1px solid var(--border);vertical-align:top}
+.rtable tr:hover td{background:var(--bg3)}
+.rtable td.mono{font-family:monospace;font-size:11px;color:var(--accent2)}
+.rtable td.desc{color:var(--text2);max-width:280px}
+.tags{display:flex;flex-wrap:wrap;gap:3px}
+.tag{background:var(--bg4);color:var(--text3);padding:1px 6px;border-radius:3px;font-size:10px}
+
+/* ── Filter bar ──────────────────────────────────────────────────────────── */
+.filter-bar{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap;align-items:center}
+.filter-bar .form-control{padding:6px 10px;font-size:12px}
+.filter-bar .search{flex:1;min-width:180px}
+
+/* ── Scenario cards ──────────────────────────────────────────────────────── */
+.scenario-card{
+  background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);
+  padding:16px;cursor:pointer;transition:border .15s,background .15s;
+}
+.scenario-card:hover{border-color:var(--accent);background:var(--bg4)}
+.scenario-card.selected{border-color:var(--accent);background:var(--accent-glow)}
+.sc-title{font-size:13px;font-weight:600;color:var(--text);margin-bottom:4px}
+.sc-desc{font-size:11px;color:var(--text2);line-height:1.4}
+.sc-tags{display:flex;gap:4px;margin-top:8px;flex-wrap:wrap}
+.sc-tag{font-size:10px;padding:2px 7px;border-radius:10px;background:var(--bg4);color:var(--text3)}
+
+/* ── Info / optimal banners ──────────────────────────────────────────────── */
+.info-banner{
+  background:var(--accent-glow);border:1px solid rgba(59,130,246,.25);
+  border-radius:var(--radius);padding:10px 14px;
+  font-size:12px;color:var(--accent2);line-height:1.6;
+  display:flex;gap:10px;align-items:flex-start;margin-bottom:14px;
+}
+.info-banner .ib-icon{font-size:16px;flex-shrink:0;margin-top:1px}
+.optimal-banner{
+  background:rgba(34,197,94,.06);border:1px solid rgba(34,197,94,.2);
+  border-radius:var(--radius);padding:10px 14px;
+  font-size:12px;color:var(--green);line-height:1.6;
+  display:flex;gap:10px;align-items:center;margin-bottom:14px;
+}
+
+/* ── Empty state ─────────────────────────────────────────────────────────── */
+.empty-state{text-align:center;padding:48px 24px;color:var(--text3)}
+.empty-state .es-icon{font-size:40px;margin-bottom:12px;opacity:.4}
+.empty-state .es-text{font-size:14px}
+
+/* ── Loading ─────────────────────────────────────────────────────────────── */
+.spinner{
+  width:20px;height:20px;border:2px solid var(--border2);
+  border-top-color:var(--accent);border-radius:50%;
+  animation:spin .7s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading-row{display:flex;align-items:center;gap:10px;color:var(--text3);font-size:13px}
+
+/* ── Toast ───────────────────────────────────────────────────────────────── */
+#toast{
+  position:fixed;bottom:24px;right:24px;
+  background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);
+  padding:12px 18px;font-size:13px;color:var(--text);
+  box-shadow:0 8px 32px rgba(0,0,0,.4);z-index:999;
+  opacity:0;transition:opacity .2s;pointer-events:none;
+}
+#toast.show{opacity:1}
+
+/* ── Responsive ──────────────────────────────────────────────────────────── */
+@media(max-width:1100px){
+  .grid-4{grid-template-columns:1fr 1fr}
+  .form-row-4{grid-template-columns:1fr 1fr}
+}
+</style>
+</head>
+<body>
+<div id="app">
+
+<!-- ── Sidebar ──────────────────────────────────────────────────────────────── -->
+<nav id="sidebar">
+  <div class="sidebar-logo">
+    <div class="logo-icon">⚙</div>
+    <div>
+      <div class="logo-text">RulesEngine</div>
+      <div class="logo-sub">Token Optimization Console</div>
+    </div>
+  </div>
+  <div class="sidebar-nav">
+    <div class="nav-section">Main</div>
+    <div class="nav-item active" data-page="dashboard"><span class="nav-icon">📊</span> Dashboard</div>
+    <div class="nav-item" data-page="evaluator"><span class="nav-icon">🔬</span> Evaluator</div>
+    <div class="nav-item" data-page="multi"><span class="nav-icon">🌐</span> Multi-Provider</div>
+    <div class="nav-section">Explore</div>
+    <div class="nav-item" data-page="catalog"><span class="nav-icon">📋</span> Rule Catalog</div>
+    <div class="nav-item" data-page="scenarios"><span class="nav-icon">⚡</span> Scenarios</div>
+    <div class="nav-item" data-page="guide"><span class="nav-icon">📚</span> How It Works</div>
+    <div class="nav-section">Agent Tuning</div>
+    <div class="nav-item" data-page="agent-evaluator"><span class="nav-icon">🤖</span> Agent Evaluator</div>
+    <div class="nav-item" data-page="agent-multi"><span class="nav-icon">🔀</span> Agent Multi-Provider</div>
+    <div class="nav-item" data-page="agent-catalog"><span class="nav-icon">🗂️</span> Agent Rule Catalog</div>
+    <div class="nav-section">API</div>
+    <div class="nav-item" onclick="window.open('/docs','_blank')">
+      <span class="nav-icon">📖</span> Swagger UI <span style="font-size:10px;margin-left:auto">↗</span>
+    </div>
+  </div>
+  <div class="sidebar-footer">
+    <span class="status-dot"></span>
+    <span id="api-status">Connecting…</span>
+  </div>
+</nav>
+
+<!-- ── Main ─────────────────────────────────────────────────────────────────── -->
+<div id="main">
+  <div id="topbar">
+    <div>
+      <span class="page-title" id="topbar-title">Dashboard</span>
+      <span class="page-sub" id="topbar-sub">Overview</span>
+    </div>
+    <div class="spacer"></div>
+    <button class="topbar-btn" onclick="showHelp('app_overview')" style="margin-right:4px">❓ Help</button>
+    <button class="topbar-btn" onclick="refreshCurrentPage()">↻ Refresh</button>
+  </div>
+  <div id="content"></div>
+</div>
+
+</div><!-- #app -->
+
+<!-- ── Help Modal ────────────────────────────────────────────────────────────── -->
+<div id="help-backdrop" onclick="closeHelp(event)">
+  <div id="help-modal">
+    <div class="modal-header">
+      <div class="modal-title" id="modal-title">Help</div>
+      <button class="modal-close" onclick="closeHelpBtn()">×</button>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+/* ══════════════════════════════════════════════════════════════════════════════
+   HELP CONTENT
+══════════════════════════════════════════════════════════════════════════════ */
+const HELP = {
+  app_overview:{
+    title:'📚 How the RulesEngine Works',
+    desc:`The RulesEngine evaluates your AI application's token usage configuration against provider-specific best-practice rules. Each rule checks one aspect of your setup — caching, token limits, prompt size, routing, and more.\n\nA score from 0–100 is computed: 100 means all rules pass. Violations are ranked by severity so you know exactly what to fix first.`,
+    impact:`Use the Evaluator to test one provider, or Multi-Provider to rank all providers side-by-side and find the best fit for your workload.`,
+    example:`Typical workflow:\n1. Select your provider in the Evaluator\n2. Enter your average per-request token counts\n3. Toggle the feature flags that match your setup\n4. Click Run Evaluation\n5. Fix Critical violations first, then re-run`
+  },
+  provider:{
+    title:'🏢 Provider',
+    desc:`The AI model provider whose pricing and optimization rules will be applied. Each provider has its own rule set tuned to that platform's features, pricing tiers, and best practices.\n\nSupported: Anthropic, OpenAI, Google, Microsoft Azure, Meta, Mistral, Cohere, Amazon Bedrock, Groq.`,
+    optimal:`Choose the provider that matches your actual deployment. Mismatched rules produce irrelevant results.`,
+    impact:`Rules differ significantly across providers — Anthropic covers prompt caching and extended thinking; OpenAI covers batch API and fine-tuning; Google covers Gemini context windows and grounding.`
+  },
+  model:{
+    title:'🤖 Model Name',
+    desc:`The specific model identifier within the provider's platform. Used in context logging; some rules reference it for model-tier recommendations.\n\nExamples: claude-sonnet-4-6, gpt-4.1-mini, gemini-2.0-flash, llama-3.3-70b-instruct`,
+    optimal:`Use the most cost-efficient model that meets your quality bar. Smaller/faster models (Haiku, 4o-mini, Flash) handle many tasks at 5–20× lower cost.`,
+    impact:`Over-using flagship models for simple tasks is one of the most common sources of unnecessary API spend.`
+  },
+  application_type:{
+    title:'🗂️ Application Type',
+    desc:`Describes your workload pattern. Helps the engine apply the most relevant optimizations.\n\n• Chatbot — real-time conversational interface\n• RAG — Retrieval-Augmented Generation with document lookup\n• Extraction — structured data extraction\n• Summarization — condensing long content\n• Code Generation — producing or reviewing code\n• Classification — categorizing inputs\n• Custom — any other pattern`,
+    optimal:`Select the type that best matches your primary use case. RAG apps benefit most from chunking; chatbots from history pruning; extraction apps from structured output.`,
+    impact:`The application type unlocks specific checks. RAG apps are checked for full-document loading; extraction apps for structured output; chatbots for conversation pruning.`
+  },
+  input_tokens:{
+    title:'📥 Input Tokens',
+    desc:`The average number of tokens sent to the model per request. Includes: user message, conversation history, injected documents or RAG context, tool definitions, and system prompt.\n\nTokens ≈ words × 1.3 on average. A paragraph is roughly 100–150 tokens.`,
+    optimal:`Target under 4,000 for chatbots, under 8,000 for RAG with chunking, under 2,000 for extraction. High input tokens are the #1 cost driver.`,
+    impact:`A 50% reduction in input tokens cuts your input-side bill by ~50%. At scale this is typically thousands of dollars per month.`
+  },
+  output_tokens:{
+    title:'📤 Output Tokens',
+    desc:`The average number of tokens the model generates per response. Output tokens are billed at 3–5× the rate of input tokens at most providers, so even small output counts have outsized cost impact.`,
+    optimal:`Set max_tokens to cap output. Extraction: 200–500 tokens. Summarization: 500–1,500. Only use high output for code generation or long-form writing.`,
+    impact:`A 50% reduction in output tokens (via better prompting or max_tokens) can reduce total cost by 20–40% depending on provider pricing ratios.`
+  },
+  system_prompt_tokens:{
+    title:'📝 System Prompt Tokens',
+    desc:`The number of tokens in your system prompt — the standing instructions sent at the start of every request. This is a fixed overhead cost per call and a prime candidate for prompt caching since it repeats identically.`,
+    optimal:`Keep system prompts under 2,000 tokens. Enable prompt caching for any system prompt over 500 tokens — cached tokens are billed at 10% of the normal rate on Anthropic.`,
+    impact:`A 2,000-token system prompt at 10,000 req/day = 20M tokens/day of overhead. With 90% cache hit rate, effective cost drops to ~2M tokens/day of full-rate billing.`
+  },
+  context_window_size:{
+    title:'🪟 Context Window Size',
+    desc:`The maximum token capacity of the model. This is a model property, not something you configure. It defines how much total context (input + output) can be processed per call.\n\nExamples: claude-sonnet-4-6 = 200,000 · gpt-4.1 = 1,047,576 · gemini-2.0-flash = 1,000,000`,
+    optimal:`Set this to your model's actual context window. Using a fraction of the window suggests you're loading unnecessary content.`,
+    impact:`Rules check if your input_tokens approach the window limit — a sign of over-stuffing rather than using RAG or chunking.`
+  },
+  conversation_turns:{
+    title:'💬 Conversation Turns',
+    desc:`The average number of back-and-forth exchanges per session. Each turn appends prior messages to the context, causing token counts to grow with conversation length.\n\nTurn 1: baseline cost. Turn 10: roughly 10× the baseline.`,
+    optimal:`Implement conversation summarization after 5–8 turns. Prune messages outside a rolling window. Never replay the full history on every turn.`,
+    impact:`Long multi-turn conversations without pruning can inflate token counts by 5–15×. Summarizing at turn 8 can reduce costs by 60–70% in conversational apps.`
+  },
+  daily_requests:{
+    title:'📈 Daily Requests',
+    desc:`The average number of API calls per day. This is used to calculate total daily/monthly token volume, which determines the real-world cost impact of each optimization.\n\nHigh daily_requests amplify the benefit of every token saved.`,
+    optimal:`Use accurate production counts. If estimating, 10,000/day is a reasonable baseline for a mid-scale production app.`,
+    impact:`Saving 1,000 tokens per request × 10,000 req/day = 10B tokens/month. At $3/MTok that's $30,000/month — each optimization compounds massively at scale.`
+  },
+  prompt_caching:{
+    title:'💾 Prompt Caching',
+    desc:`Allows the provider to reuse pre-computed KV cache states for identical prompt prefixes. Repeated system prompts or static context blocks are billed at a steep discount on cache hits.\n\nAnthropic: cache hits at 10% of input rate.\nOpenAI: automatic prefix caching, ~50% discount.\nGoogle: explicit context caching with TTL.`,
+    optimal:`Enable whenever your system prompt or static context exceeds 500 tokens. Structure prompts so cacheable content comes first (static before dynamic).`,
+    impact:`With 75% cache hit rate and a 2,000-token system prompt at 10,000 req/day: saves ~67.5M cached tokens/day. Often the single largest cost reduction available.`
+  },
+  cache_hit_rate:{
+    title:'📊 Cache Hit Rate (0–1)',
+    desc:`The fraction of requests that benefit from a cached prefix. 0.75 means 75% of requests reuse a cached prefix.\n\nHit rate depends on: how static your prompt prefix is, request volume (cold caches miss), and TTL settings.`,
+    optimal:`0.70–0.85 is achievable for chatbots and RAG apps with stable system prompts. Lower for highly dynamic prompts.`,
+    impact:`Moving from 0.0 to 0.75 cache hit rate is typically the single largest cost reduction available — often 40–60% reduction in effective input token cost.`
+  },
+  batch_processing:{
+    title:'⚡ Batch Processing',
+    desc:`Submit large volumes of requests asynchronously and receive results hours later (typically within 24h). Providers offer 50% discounts because they can schedule work during off-peak capacity.\n\nAnthropic Batch API: 50% off. OpenAI Batch API: 50% off. Google Batch: varies.`,
+    optimal:`Enable for any non-real-time workload: nightly data extraction, bulk document processing, offline classification, embedding generation.`,
+    impact:`Batch processing cuts costs by 50% with no quality trade-off for async workloads. At $10,000/month, switching eligible work saves $5,000/month.`
+  },
+  extended_thinking:{
+    title:'🧠 Extended Thinking',
+    desc:`Enables step-by-step reasoning before generating a response (Anthropic Claude). Thinking tokens are billed at the standard rate and can add 1,000–16,000 tokens per request.`,
+    optimal:`Only enable for tasks requiring complex reasoning: multi-step math, legal analysis, strategic planning. Disable for classification, extraction, and simple Q&A.`,
+    impact:`Extended thinking can add 2,000–10,000 tokens per request. At 10,000 req/day, that's 20–100B extra tokens/month. Only justified when accuracy gain is critical.`
+  },
+  rag_enabled:{
+    title:'🔍 RAG Enabled',
+    desc:`Retrieval-Augmented Generation retrieves relevant document chunks from a vector store and injects them, instead of loading full documents. Dramatically reduces token usage while preserving answer quality.\n\nPipeline: query → embed → retrieve top-k chunks → inject → generate.`,
+    optimal:`Always enable for document-heavy apps. Retrieve 3–5 relevant chunks (500–800 tokens each) rather than loading an entire document.`,
+    impact:`Replacing full_document_in_context with RAG can reduce input tokens by 80–95%. A 100-page doc ≈ 50,000 tokens vs. 3 chunks ≈ 1,500 tokens.`
+  },
+  full_document_in_context:{
+    title:'📄 Full Document in Context',
+    desc:`When true, your app loads complete documents into the context window rather than using RAG or chunking. This is the most common and expensive anti-pattern in document AI.\n\nA 20-page PDF ≈ 10,000–15,000 tokens. A 100-page report ≈ 50,000–75,000 tokens.`,
+    optimal:`Set to false. Always use RAG or chunking. If you must use full docs, enable prompt caching so at least the document is cached across requests.`,
+    impact:`Often the #1 cost driver in document apps. Switching to RAG can reduce input tokens by 70–95% and eliminate context window overflow errors.`
+  },
+  max_tokens_set:{
+    title:'🔒 max_tokens Set',
+    desc:`Caps the maximum output tokens per response. Without this, the model may generate extremely long responses for open-ended prompts, inflating costs unpredictably.\n\nAvailable on all providers.`,
+    optimal:`Always set max_tokens. Set it to 20–50% above your average expected output to avoid truncation while preventing runaway generation.`,
+    impact:`Without max_tokens, one rogue request can generate 4,000–8,000 output tokens. At 5× input pricing, that one call costs as much as 20 normal calls.`
+  },
+  max_tokens_value:{
+    title:'🔢 max_tokens Value',
+    desc:`The specific integer cap. Choose based on task type:\n\n• Classification: 10–50 tokens\n• Extraction (structured): 200–500 tokens\n• Summarization: 500–1,500 tokens\n• Chatbot: 500–2,000 tokens\n• Code generation: 1,000–4,000 tokens`,
+    optimal:`Profile your actual output lengths and set max_tokens to the 95th percentile + 20% buffer.`,
+    impact:`A well-tuned max_tokens that cuts average output from 2,000 to 800 tokens saves 60% on output costs — often $500–$5,000/month at scale.`
+  },
+  structured_output:{
+    title:'📐 Structured Output',
+    desc:`Forces the model to respond in a defined schema (JSON, XML) rather than free-form text. Eliminates verbose preamble, explanatory fluff, and makes parsing reliable.\n\nAll major providers support this: Anthropic tool_use, OpenAI response_format, Google controlled generation.`,
+    optimal:`Enable for any extraction, classification, or data-processing task. Combine with low max_tokens — structured output is predictably short.`,
+    impact:`Structured output typically reduces output token count by 30–60% by eliminating conversational padding. Also eliminates parsing errors and retry costs.`
+  },
+  model_routing:{
+    title:'🔀 Model Routing',
+    desc:`Dynamically selects the cheapest/fastest model capable of handling each request. Simple requests → small cheap models; complex ones → larger capable models.\n\nApproaches: classifier-based, embedding similarity, confidence thresholds, or provider-native solutions.`,
+    optimal:`Enable and route 60–80% of requests to smaller models (Haiku, 4o-mini, Flash). Reserve flagship models for complex tasks only.`,
+    impact:`Routing 70% of traffic to a model that costs 10× less reduces average cost per request by ~63%. At $10,000/month, that's $6,300 saved monthly.`
+  },
+  monthly_budget:{
+    title:'💵 Monthly Budget (USD)',
+    desc:`Your projected or actual monthly spend on AI API costs. Helps the engine flag when your configuration is on track to overspend.\n\nSet to 0 if you don't yet have a budget defined.`,
+    optimal:`Set a realistic budget: daily_requests × estimated cost per request × 30 days. Having a budget triggers budget-exceeded alerts in the rules.`,
+    impact:`Budget-aware rules flag configurations that are on track to overspend. A missing budget means no guardrails — a silent cost spiral risk.`
+  },
+  retry_rate:{
+    title:'🔄 Retry Rate (0–1)',
+    desc:`The fraction of requests retried due to errors, rate limits, or timeouts. 0.05 = 5% of requests are retried at least once, adding 5% to your total call volume and cost.\n\nHigh retry rates indicate: rate limit hits, timeout misconfigurations, or model errors.`,
+    optimal:`Target below 0.02 (2%). Above 0.05 (5%) signals a systematic problem. Implement exponential backoff, circuit breakers, and pre-request rate limit checks.`,
+    impact:`A 10% retry rate adds 10% to your bill. At $10,000/month, that's $1,000/month wasted on failed calls.`
+  },
+  error_rate:{
+    title:'⚠️ Error Rate (0–1)',
+    desc:`The fraction of requests that result in an un-retried error. Errors that consumed tokens before failing are fully billed.\n\nIncludes: invalid formats, content policy violations, malformed JSON, context overflow.`,
+    optimal:`Target below 0.01 (1%). Validate requests client-side. Handle structured output parsing errors gracefully.`,
+    impact:`A 5% error rate at 10,000 req/day = 500 wasted calls daily = 15,000 wasted calls per month, all billed at full rate.`
+  },
+  fine_tuning:{
+    title:'🎯 Fine-Tuning Available',
+    desc:`Fine-tuning trains a custom model version on your task data, achieving the same quality with a smaller, cheaper base model. Shorter prompts and more reliable outputs result.\n\nOpenAI, Google, and Mistral support fine-tuning.`,
+    optimal:`Consider fine-tuning with 1,000+ labeled examples and a repetitive task (classification, extraction, formatting). Upfront cost is offset by reduced prompt length and smaller model usage.`,
+    impact:`Fine-tuned models often match quality with 50–75% shorter prompts and can use a model tier 3–10× cheaper than the base model needed for few-shot prompting.`
+  },
+  score:{
+    title:'🎯 Optimization Score',
+    desc:`The score (0–100) represents how well your configuration follows the provider's best practices. Computed as a weighted average across all rules.\n\n• 90–100: Excellent\n• 75–89: Good\n• 60–74: Fair\n• Below 60: Needs significant work`,
+    optimal:`Aim for 80+ as a production target. Fix Critical violations first (highest weight), then Warning, then Optimization.`,
+    impact:`Moving from 60 → 90 typically corresponds to a 40–70% reduction in monthly API spend, depending on your scale.`
+  },
+  violations:{
+    title:'🔍 Violations & Severity',
+    desc:`A violation means a rule was triggered — your configuration doesn't follow a recommended practice. Ranked by severity:\n\n🔴 Critical — Serious waste or risk. Fix immediately.\n🟡 Warning — Significant improvement available.\n🟣 Optimization — Nice-to-have. Address when possible.\n🔵 Info — Informational. No action needed.`,
+    optimal:`Fix all Critical violations before launch. Aim to resolve all Warnings in the first optimization sprint.`,
+    impact:`Each Critical violation typically represents 20–50% of your total waste. Fixing the top 2–3 Critical issues often cuts costs by 40–60%.`
+  },
+  evaluator_overview:{
+    title:'🔬 Evaluator Overview',
+    desc:`The Evaluator tests a specific provider's rule set against your usage context. Fill in your token counts, toggle your feature flags, then click Run Evaluation.\n\nResults show:\n• An overall score (0–100)\n• Every violated rule with severity and fix recommendation\n• Estimated savings per violation\n• Implementation hints with code examples`,
+    optimal:`Start with realistic values from your production logs. The more accurate your inputs, the more actionable the results.`,
+    impact:`One evaluation session typically surfaces 3–8 actionable optimizations that can reduce costs by 30–70%.`
+  },
+  multi_overview:{
+    title:'🌐 Multi-Provider Comparison',
+    desc:`Runs your usage context against ALL supported providers simultaneously and ranks them by optimization score. The highest scorer is the best match for your configuration.\n\nUseful for: choosing a provider for a new project, auditing whether you're on the optimal platform, or understanding which providers have the best tooling for your use case.`,
+    optimal:`Use realistic values from your planned workload. The ranking reflects which provider's best-practice rules your configuration already satisfies.`,
+    impact:`Switching to the better-matched provider can reduce costs by 20–50% through native feature support.`
+  },
+  catalog_overview:{
+    title:'📋 Rule Catalog Overview',
+    desc:`Shows every rule across all providers. Use it to:\n• Understand what each rule checks before evaluating\n• Filter by severity to find only Critical rules\n• Browse by category (cost, efficiency, reliability)\n• Research implementation hints for specific rules`,
+    impact:`Reviewing the catalog before configuring your app helps you proactively set the right flags and avoid violations before they occur.`
+  },
+  guardrails:{
+    title:'🛡️ Guardrails',
+    desc:`Input/output safety filters that prevent prompt injection, harmful content, data exfiltration, and policy violations from entering or leaving the agent.\n\nOptions: Guardrails AI, NeMo Guardrails, AWS Bedrock Guardrails, Azure AI Content Safety, Llama Guard, or custom validation logic.`,
+    optimal:`Always enable for production agents. Apply at both input (before LLM) and output (before delivery).`,
+    impact:`Without guardrails, a single adversarial input can cause an agent to exfiltrate data, execute unauthorized actions, or produce harmful outputs — potentially causing regulatory violations and reputation damage.`
+  },
+  scenarios_overview:{
+    title:'⚡ Pre-built Scenarios',
+    desc:`Realistic pre-configured contexts representing common AI application patterns — both intentionally broken (to show violations) and fully optimized (to show the target state).\n\nUse to:\n• Learn what violations bad configurations trigger\n• Benchmark the difference between optimized and unoptimized\n• Share reproducible configurations with your team`,
+    impact:`Running the "Fully Optimized App" scenario shows what a perfect score looks like, giving you a concrete target to work toward.`
+  }
+};
+
+function showHelp(key) {
+  const h = HELP[key];
+  if (!h) return;
+  document.getElementById('modal-title').textContent = h.title;
+  let body = '';
+  if (h.desc) body += `<div class="modal-section"><div class="modal-section-title">What is this?</div><div class="modal-desc">${h.desc.replace(/\n/g,'<br/>')}</div></div>`;
+  if (h.optimal) body += `<div class="modal-section"><div class="modal-section-title">✅ Optimal Setting</div><div class="modal-optimal">${h.optimal.replace(/\n/g,'<br/>')}</div></div>`;
+  if (h.impact) body += `<div class="modal-section"><div class="modal-section-title">💡 Why It Matters</div><div class="modal-impact">${h.impact.replace(/\n/g,'<br/>')}</div></div>`;
+  if (h.example) body += `<div class="modal-section"><div class="modal-section-title">Example</div><div class="modal-example">${h.example}</div></div>`;
+  document.getElementById('modal-body').innerHTML = body;
+  document.getElementById('help-backdrop').classList.add('open');
+}
+function closeHelp(e) { if(e.target===document.getElementById('help-backdrop')) closeHelpBtn(); }
+function closeHelpBtn() { document.getElementById('help-backdrop').classList.remove('open'); }
+document.addEventListener('keydown', e=>{ if(e.key==='Escape') closeHelpBtn(); });
+
+function info(key, title) {
+  return `<button class="help-btn" onclick="showHelp('${key}')" title="Learn about ${title}">?</button>`;
+}
+function sectionInfo(key) {
+  return `<button class="section-help-btn" onclick="showHelp('${key}')" title="Help">?</button>`;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   OPTIMIZED DEFAULTS
+══════════════════════════════════════════════════════════════════════════════ */
+const OPTIMAL_DEFAULTS = {
+  model: 'claude-sonnet-4-6',
+  application_type: 'rag',
+  input_tokens: 3500,
+  output_tokens: 800,
+  system_prompt_tokens: 1200,
+  context_window_size: 200000,
+  conversation_turns: 3,
+  daily_requests: 10000,
+  cache_hit_rate: 0.75,
+  retry_rate: 0.02,
+  monthly_budget_usd: 2000,
+  error_rate: 0.01,
+  prompt_caching_enabled: true,
+  batch_processing: false,
+  extended_thinking: false,
+  rag_enabled: true,
+  full_document_in_context: false,
+  max_tokens_set: true,
+  structured_output: true,
+  model_routing_enabled: true,
+  fine_tuning_available: false,
+};
+
+function applyOptimalDefaults() {
+  const d = OPTIMAL_DEFAULTS;
+  const sv = (id,val)=>{ const el=document.getElementById(id); if(el) el.value=val; };
+  const sc = (id,val)=>{ const el=document.getElementById(id); if(el) el.checked=val; };
+  sv('ev-model', d.model);
+  sv('ev-input', d.input_tokens);
+  sv('ev-output', d.output_tokens);
+  sv('ev-sysprompt', d.system_prompt_tokens);
+  sv('ev-ctxwin', d.context_window_size);
+  sv('ev-turns', d.conversation_turns);
+  sv('ev-daily', d.daily_requests);
+  sv('ev-cachehit', d.cache_hit_rate);
+  sv('ev-retry', d.retry_rate);
+  sv('ev-budget', d.monthly_budget_usd);
+  sv('ev-err', d.error_rate);
+  sc('ev-caching', d.prompt_caching_enabled);
+  sc('ev-batch', d.batch_processing);
+  sc('ev-thinking', d.extended_thinking);
+  sc('ev-rag', d.rag_enabled);
+  sc('ev-fulldoc', d.full_document_in_context);
+  sc('ev-maxtok', d.max_tokens_set);
+  sc('ev-structured', d.structured_output);
+  sc('ev-routing', d.model_routing_enabled);
+  sc('ev-ft', d.fine_tuning_available);
+  const at=document.getElementById('ev-apptype');
+  if(at) { for(let o of at.options){ if(o.value===d.application_type){o.selected=true;break;} } }
+  toast('Optimal defaults applied — click Run Evaluation!');
+}
+
+function applyOptimalDefaultsMulti() {
+  const d = OPTIMAL_DEFAULTS;
+  const sv = (id,val)=>{ const el=document.getElementById(id); if(el) el.value=val; };
+  const sc = (id,val)=>{ const el=document.getElementById(id); if(el) el.checked=val; };
+  sv('mp-model', d.model);
+  sv('mp-input', d.input_tokens);
+  sv('mp-output', d.output_tokens);
+  sv('mp-sys', d.system_prompt_tokens);
+  sv('mp-daily', d.daily_requests);
+  sv('mp-budget', d.monthly_budget_usd);
+  sv('mp-retry', d.retry_rate);
+  sc('mp-caching', d.prompt_caching_enabled);
+  sc('mp-batch', d.batch_processing);
+  sc('mp-rag', d.rag_enabled);
+  sc('mp-fulldoc', d.full_document_in_context);
+  sc('mp-maxtok', d.max_tokens_set);
+  sc('mp-structured', d.structured_output);
+  sc('mp-routing', d.model_routing_enabled);
+  const at=document.getElementById('mp-apptype');
+  if(at) { for(let o of at.options){ if(o.value===d.application_type){o.selected=true;break;} } }
+  toast('Optimal defaults applied — click Evaluate All Providers!');
+}
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   STATE & ROUTING
+══════════════════════════════════════════════════════════════════════════════ */
+const API = '';
+let currentPage = 'dashboard';
+let catalogData = [];
+let providersData = [];
+let appTypes = [];
+let lastEvalResult = null;
+let lastMultiResult = null;
+
+async function api(path, opts={}) {
+  const r = await fetch(API+path, {headers:{'Content-Type':'application/json'}, ...opts});
+  if (!r.ok) { const e = await r.json().catch(()=>({})); throw new Error(e.detail||r.statusText); }
+  return r.json();
+}
+
+function toast(msg, ok=true) {
+  const t = document.getElementById('toast');
+  t.textContent = (ok?'✓ ':'✗ ')+msg;
+  t.style.borderColor = ok?'var(--green)':'var(--red)';
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 3500);
+}
+
+const PAGE_META = {
+  dashboard:        {title:'Dashboard',             sub:'System overview & quick stats'},
+  evaluator:        {title:'Token Evaluator',       sub:'Evaluate token usage against provider rules'},
+  multi:            {title:'Token Multi-Provider',  sub:'Compare token optimization across all providers'},
+  catalog:          {title:'Token Rule Catalog',    sub:'Browse token optimization rules'},
+  scenarios:        {title:'Scenarios',             sub:'Pre-built test cases for common AI application patterns'},
+  guide:            {title:'How It Works',          sub:'Concepts, scoring, and optimization guide'},
+  'agent-evaluator':{title:'Agent Evaluator',       sub:'Evaluate AI agent configuration against tuning rules'},
+  'agent-multi':    {title:'Agent Multi-Provider',  sub:'Rank all providers for your agent workload'},
+  'agent-catalog':  {title:'Agent Rule Catalog',    sub:'Browse all AI agent tuning rules'},
+};
+
+document.querySelectorAll('.nav-item[data-page]').forEach(el=>{
+  el.addEventListener('click', ()=>navigate(el.dataset.page));
+});
+
+function navigate(page) {
+  currentPage = page;
+  document.querySelectorAll('.nav-item').forEach(el=>el.classList.toggle('active', el.dataset.page===page));
+  const meta = PAGE_META[page]||{title:page, sub:''};
+  document.getElementById('topbar-title').textContent = meta.title;
+  document.getElementById('topbar-sub').textContent = meta.sub;
+  renderPage(page);
+}
+
+function refreshCurrentPage() { renderPage(currentPage); }
+
+async function renderPage(page) {
+  const el = document.getElementById('content');
+  el.innerHTML = '<div style="padding:40px 0" class="loading-row"><div class="spinner"></div><span>Loading…</span></div>';
+  try {
+    if (page==='dashboard')  await renderDashboard(el);
+    if (page==='evaluator')  await renderEvaluator(el);
+    if (page==='multi')      await renderMulti(el);
+    if (page==='catalog')    await renderCatalog(el);
+    if (page==='scenarios')  await renderScenarios(el);
+    if (page==='guide')            renderGuide(el);
+    if (page==='agent-evaluator') await renderAgentEvaluator(el);
+    if (page==='agent-multi')     await renderAgentMulti(el);
+    if (page==='agent-catalog')   await renderAgentCatalog(el);
+  } catch(e) {
+    el.innerHTML = `<div class="empty-state"><div class="es-icon">⚠️</div><div class="es-text" style="color:var(--red)">${e.message}</div></div>`;
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   DASHBOARD
+══════════════════════════════════════════════════════════════════════════════ */
+async function renderDashboard(el) {
+  const [health, cat] = await Promise.all([api('/api/health'), api('/api/catalog')]);
+  catalogData = cat;
+  let agentRuleCount = 0;
+  try {
+    const agentCat = await api('/api/agent/catalog');
+    agentRuleCount = agentCat.reduce((s,r)=>s+r.rule_count,0);
+  } catch(e) {}
+  const totalRules = cat.reduce((s,r)=>s+r.rule_count,0) + agentRuleCount;
+  const providerCount = cat.length;
+
+  el.innerHTML = `
+<div class="info-banner" style="margin-bottom:20px">
+  <span class="ib-icon">ℹ️</span>
+  <span>Welcome to the <strong>RulesEngine Token Optimization Console</strong>. Describe your AI application's usage context and get a prioritized list of cost optimizations.
+  <button class="help-btn" style="margin-left:6px" onclick="showHelp('app_overview')">?</button></span>
+</div>
+<div class="grid-4" style="margin-bottom:20px">
+  <div class="stat-card">
+    <div class="stat-label">Providers</div>
+    <div class="stat-value stat-accent">${providerCount}</div>
+    <div class="stat-sub">Foundation model providers</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Total Rules</div>
+    <div class="stat-value stat-accent">${totalRules}</div>
+    <div class="stat-sub">Across all rule sets</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">API Status</div>
+    <div class="stat-value stat-green" style="font-size:18px">● Online</div>
+    <div class="stat-sub">v${health.version}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Rule Set Types</div>
+    <div class="stat-value stat-accent">2</div>
+    <div class="stat-sub">Token · Agent Tuning · (Safety coming soon)</div>
+  </div>
+</div>
+<div class="grid-2" style="margin-bottom:20px">
+  <div class="card">
+    <div class="card-title"><span class="ct-icon">📦</span> Provider Rule Sets ${sectionInfo('catalog_overview')}</div>
+    <table class="rtable">
+      <thead><tr><th>Provider</th><th>Rule Set ID</th><th>Rules</th></tr></thead>
+      <tbody>
+        ${cat.map(rs=>`<tr>
+          <td style="font-weight:500">${rs.ruleset_name.split('—')[0].trim()}</td>
+          <td class="mono">${rs.ruleset_id}</td>
+          <td><span class="badge badge-info">${rs.rule_count}</span></td>
+        </tr>`).join('')}
+      </tbody>
+    </table>
+  </div>
+  <div class="card">
+    <div class="card-title"><span class="ct-icon">🚀</span> Quick Start</div>
+    <div style="font-size:13px;color:var(--text2);line-height:1.8">
+      <p style="margin-bottom:10px">Evaluate your AI app's token usage against <strong style="color:var(--accent2)">${providerCount} provider</strong> rule sets to find cost optimizations.</p>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <button class="btn btn-primary" onclick="navigate('evaluator')">🔬 Open Evaluator</button>
+        <button class="btn btn-secondary" onclick="navigate('multi')">🌐 Compare All Providers</button>
+        <button class="btn btn-secondary" onclick="navigate('scenarios')">⚡ Run a Scenario</button>
+        <button class="btn btn-secondary" onclick="navigate('guide')">📚 How It Works</button>
+        <hr class="section-divider" style="margin:4px 0"/>
+        <button class="btn btn-secondary" onclick="navigate('agent-evaluator')">🤖 Agent Evaluator</button>
+        <button class="btn btn-secondary" onclick="navigate('agent-multi')">🔀 Agent Multi-Provider</button>
+      </div>
+      <hr class="section-divider"/>
+      <p style="font-size:12px;color:var(--text3)"><strong>Tip:</strong> Click <strong>Apply Optimal Defaults</strong> in any evaluator to see a high-scoring configuration, then adjust to match your real workload.</p>
+    </div>
+  </div>
+</div>
+<div class="card">
+  <div class="card-title"><span class="ct-icon">📐</span> Rule Severity Distribution ${sectionInfo('violations')}</div>
+  <div id="severity-chart" style="display:flex;gap:16px;flex-wrap:wrap"></div>
+</div>`;
+
+  try {
+    const sevs = {critical:0,warning:0,optimization:0,info:0};
+    const allRules = await Promise.all(cat.map(rs=>api(`/api/rulesets/${rs.ruleset_id}/rules`)));
+    allRules.flat().forEach(r=>{ if(sevs[r.severity]!==undefined) sevs[r.severity]++; });
+    const colors = {critical:'var(--red)',warning:'var(--yellow)',optimization:'var(--purple)',info:'var(--cyan)'};
+    const descs = {critical:'Serious waste — fix immediately',warning:'Significant improvement available',optimization:'Nice-to-have improvements',info:'Informational only'};
+    const chartEl = document.getElementById('severity-chart');
+    let html='';
+    for(const [s,c] of Object.entries(sevs)){
+      html += `<div style="display:flex;align-items:center;gap:10px;padding:10px 16px;background:var(--bg3);border-radius:7px;border-left:3px solid ${colors[s]};cursor:pointer" onclick="showHelp('violations')">
+        <div style="text-align:center">
+          <div style="font-size:22px;font-weight:800;color:${colors[s]}">${c}</div>
+          <div style="font-size:10px;color:var(--text3);text-transform:capitalize;font-weight:600">${s}</div>
+        </div>
+        <div style="font-size:11px;color:var(--text3);max-width:140px;line-height:1.4">${descs[s]}</div>
+      </div>`;
+    }
+    if(chartEl) chartEl.innerHTML = html;
+  } catch(e){}
+}
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   EVALUATOR
+══════════════════════════════════════════════════════════════════════════════ */
+async function renderEvaluator(el) {
+  if(!providersData.length) providersData = await api('/api/providers');
+  if(!appTypes.length) appTypes = await api('/api/application-types');
+
+  el.innerHTML = `
+<div class="grid-2" style="gap:20px;align-items:start">
+  <div>
+    <div class="optimal-banner">
+      <span style="font-size:18px">✨</span>
+      <span style="flex:1;font-size:12px"><strong>New here?</strong> Load optimal defaults to see what a high-scoring configuration looks like, then adjust to match your real workload.</span>
+      <button class="btn btn-green" style="padding:6px 14px;font-size:12px;white-space:nowrap" onclick="applyOptimalDefaults()">Apply Optimal Defaults</button>
+    </div>
+
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-title"><span class="ct-icon">⚙️</span> Provider &amp; Model ${sectionInfo('evaluator_overview')}</div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Provider ${info('provider','Provider')}</label>
+          <select class="form-control" id="ev-provider">
+            ${providersData.map(p=>`<option value="${p.id}">${p.name.split('—')[0].trim()}</option>`).join('')}
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Model Name ${info('model','Model Name')}</label>
+          <input class="form-control" id="ev-model" placeholder="e.g. claude-sonnet-4-6" value="claude-sonnet-4-6"/>
+        </div>
+      </div>
+      <div class="form-group" style="margin-bottom:0">
+        <label>Application Type ${info('application_type','Application Type')}</label>
+        <select class="form-control" id="ev-apptype">
+          ${appTypes.map(a=>`<option value="${a.value}">${a.label}</option>`).join('')}
+        </select>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-title"><span class="ct-icon">🔢</span> Token Counts &amp; Scale ${sectionInfo('input_tokens')}</div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Input Tokens ${info('input_tokens','Input Tokens')}</label>
+          <input class="form-control" id="ev-input" type="number" value="3500"/>
+        </div>
+        <div class="form-group">
+          <label>Output Tokens ${info('output_tokens','Output Tokens')}</label>
+          <input class="form-control" id="ev-output" type="number" value="800"/>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>System Prompt Tokens ${info('system_prompt_tokens','System Prompt Tokens')}</label>
+          <input class="form-control" id="ev-sysprompt" type="number" value="1200"/>
+        </div>
+        <div class="form-group">
+          <label>Context Window Size ${info('context_window_size','Context Window Size')}</label>
+          <input class="form-control" id="ev-ctxwin" type="number" value="200000"/>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Conversation Turns ${info('conversation_turns','Conversation Turns')}</label>
+          <input class="form-control" id="ev-turns" type="number" value="3"/>
+        </div>
+        <div class="form-group">
+          <label>Daily Requests ${info('daily_requests','Daily Requests')}</label>
+          <input class="form-control" id="ev-daily" type="number" value="10000"/>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Cache Hit Rate (0–1) ${info('cache_hit_rate','Cache Hit Rate')}</label>
+          <input class="form-control" id="ev-cachehit" type="number" step="0.01" min="0" max="1" value="0.75"/>
+        </div>
+        <div class="form-group">
+          <label>Retry Rate (0–1) ${info('retry_rate','Retry Rate')}</label>
+          <input class="form-control" id="ev-retry" type="number" step="0.01" min="0" max="1" value="0.02"/>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Monthly Budget USD ${info('monthly_budget','Monthly Budget')}</label>
+          <input class="form-control" id="ev-budget" type="number" value="2000"/>
+        </div>
+        <div class="form-group">
+          <label>Error Rate (0–1) ${info('error_rate','Error Rate')}</label>
+          <input class="form-control" id="ev-err" type="number" step="0.01" min="0" max="1" value="0.01"/>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-title"><span class="ct-icon">🔧</span> Configuration Flags
+        <span style="font-size:11px;color:var(--text3);font-weight:400;margin-left:4px">click ? for details on each</span>
+      </div>
+      <div class="toggle-row">
+        <label class="toggle-item"><input type="checkbox" id="ev-caching" checked/> Prompt Caching ${info('prompt_caching','Prompt Caching')}</label>
+        <label class="toggle-item"><input type="checkbox" id="ev-batch"/> Batch Processing ${info('batch_processing','Batch Processing')}</label>
+        <label class="toggle-item"><input type="checkbox" id="ev-thinking"/> Extended Thinking ${info('extended_thinking','Extended Thinking')}</label>
+        <label class="toggle-item"><input type="checkbox" id="ev-rag" checked/> RAG Enabled ${info('rag_enabled','RAG Enabled')}</label>
+        <label class="toggle-item"><input type="checkbox" id="ev-fulldoc"/> Full Doc in Context ${info('full_document_in_context','Full Document in Context')}</label>
+        <label class="toggle-item"><input type="checkbox" id="ev-maxtok" checked/> max_tokens Set ${info('max_tokens_set','max_tokens Set')}</label>
+        <label class="toggle-item"><input type="checkbox" id="ev-structured" checked/> Structured Output ${info('structured_output','Structured Output')}</label>
+        <label class="toggle-item"><input type="checkbox" id="ev-routing" checked/> Model Routing ${info('model_routing','Model Routing')}</label>
+        <label class="toggle-item"><input type="checkbox" id="ev-ft"/> Fine-Tuning ${info('fine_tuning','Fine-Tuning')}</label>
+      </div>
+    </div>
+
+    <button class="btn btn-primary" id="ev-run-btn" onclick="runEvaluation()" style="width:100%">
+      ▶ Run Evaluation
+    </button>
+  </div>
+
+  <div id="ev-results">
+    <div class="empty-state" style="padding:60px 24px">
+      <div class="es-icon">🎯</div>
+      <div class="es-text">Configure context on the left and click <strong>Run Evaluation</strong><br/><br/>
+        <button class="btn btn-green" style="margin-top:8px" onclick="applyOptimalDefaults()">✨ Apply Optimal Defaults First</button>
+      </div>
+    </div>
+  </div>
+</div>`;
+}
+
+async function runEvaluation() {
+  const btn = document.getElementById('ev-run-btn');
+  const resultsEl = document.getElementById('ev-results');
+  btn.disabled = true; btn.textContent = '⏳ Evaluating…';
+  resultsEl.innerHTML = '<div class="loading-row" style="padding:40px 0"><div class="spinner"></div><span>Running rules…</span></div>';
+
+  const body = {
+    provider: document.getElementById('ev-provider').value,
+    model: document.getElementById('ev-model').value,
+    application_type: document.getElementById('ev-apptype').value,
+    input_tokens: +document.getElementById('ev-input').value,
+    output_tokens: +document.getElementById('ev-output').value,
+    system_prompt_tokens: +document.getElementById('ev-sysprompt').value,
+    context_window_size: +document.getElementById('ev-ctxwin').value,
+    conversation_turns: +document.getElementById('ev-turns').value,
+    daily_requests: +document.getElementById('ev-daily').value,
+    cache_hit_rate: +document.getElementById('ev-cachehit').value,
+    retry_rate: +document.getElementById('ev-retry').value,
+    monthly_budget_usd: +document.getElementById('ev-budget').value,
+    error_rate: +document.getElementById('ev-err').value,
+    prompt_caching_enabled: document.getElementById('ev-caching').checked,
+    batch_processing: document.getElementById('ev-batch').checked,
+    extended_thinking: document.getElementById('ev-thinking').checked,
+    rag_enabled: document.getElementById('ev-rag').checked,
+    full_document_in_context: document.getElementById('ev-fulldoc').checked,
+    max_tokens_set: document.getElementById('ev-maxtok').checked,
+    structured_output: document.getElementById('ev-structured').checked,
+    model_routing_enabled: document.getElementById('ev-routing').checked,
+    fine_tuning_available: document.getElementById('ev-ft').checked,
+  };
+
+  try {
+    const result = await api('/api/evaluate', {method:'POST', body:JSON.stringify(body)});
+    lastEvalResult = result;
+    renderEvalResults(resultsEl, result);
+    toast('Evaluation complete');
+  } catch(e) {
+    resultsEl.innerHTML = `<div class="empty-state"><div class="es-icon">⚠️</div><div class="es-text" style="color:var(--red)">${e.message}</div></div>`;
+    toast(e.message, false);
+  } finally {
+    btn.disabled = false; btn.textContent = '▶ Run Evaluation';
+  }
+}
+
+function renderEvalResults(el, result) {
+  const rs = result.rulesets[0];
+  if(!rs){ el.innerHTML='<div class="empty-state"><div class="es-icon">✅</div><div class="es-text">No results</div></div>'; return; }
+
+  const scoreColor = rs.score>=80?'var(--green)':rs.score>=60?'var(--yellow)':'var(--red)';
+  const scoreLabel = rs.score>=90?'Excellent':rs.score>=75?'Good':rs.score>=60?'Fair':'Needs Work';
+  const circumference = 2*Math.PI*42;
+  const dashoffset = circumference*(1-rs.score/100);
+
+  el.innerHTML = `
+    <div class="card" style="margin-bottom:16px">
+      <div style="display:flex;align-items:center;gap:20px;flex-wrap:wrap">
+        <div class="score-ring" onclick="showHelp('score')" style="cursor:pointer" title="Click to learn about scoring">
+          <svg width="100" height="100" viewBox="0 0 100 100">
+            <circle cx="50" cy="50" r="42" fill="none" stroke="var(--bg4)" stroke-width="8"/>
+            <circle cx="50" cy="50" r="42" fill="none" stroke="${scoreColor}" stroke-width="8"
+              stroke-dasharray="${circumference}" stroke-dashoffset="${dashoffset}" stroke-linecap="round"/>
+          </svg>
+          <div class="score-text">
+            <div class="score-num" style="color:${scoreColor}">${rs.score.toFixed(0)}</div>
+            <div class="score-label">${scoreLabel}</div>
+          </div>
+        </div>
+        <div style="flex:1">
+          <div style="font-size:15px;font-weight:700;color:var(--text);margin-bottom:6px">${rs.ruleset_name}</div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+            <span class="badge badge-critical">✗ ${rs.violations_detail.filter(v=>v.severity==='critical').length} Critical</span>
+            <span class="badge badge-warning">⚠ ${rs.violations_detail.filter(v=>v.severity==='warning').length} Warning</span>
+            <span class="badge badge-optimization">◆ ${rs.violations_detail.filter(v=>v.severity==='optimization').length} Optimization</span>
+            <span class="badge badge-pass">✓ ${rs.passed} Passed</span>
+          </div>
+          <div style="font-size:12px;color:var(--text3)">
+            ${rs.score>=90?'🎉 Excellent! Your configuration follows best practices closely.':
+              rs.score>=75?'👍 Good setup. Address remaining violations to reach optimal.':
+              rs.score>=60?'⚠️ Fair. Several important optimizations are missing.':
+              '🔴 Significant waste detected. Fix Critical violations first.'}
+            <button class="help-btn" onclick="showHelp('score')" style="margin-left:4px">?</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">
+        <span class="ct-icon">🔍</span> Violations (${rs.violations}/${rs.total_rules} rules triggered)
+        ${sectionInfo('violations')}
+      </div>
+      ${rs.violations_detail.length===0
+        ? '<div class="empty-state" style="padding:32px 0"><div class="es-icon">🎉</div><div class="es-text">All rules passed! Your configuration is fully optimized.</div></div>'
+        : rs.violations_detail.map((v,i)=>`
+          <div class="violation-card sev-${v.severity}">
+            <div class="vc-header">
+              <span class="vc-id">${v.rule_id}</span>
+              <span class="badge badge-${v.severity}">${v.severity.toUpperCase()}</span>
+              <span class="vc-name">${v.rule_name}</span>
+            </div>
+            <div class="vc-desc">${v.description}</div>
+            <div class="vc-rec">💡 ${v.recommendation}</div>
+            ${v.estimated_savings?`<div class="vc-savings">💰 Estimated savings: ${v.estimated_savings}</div>`:''}
+            ${v.implementation_hint?`
+              <button class="vc-toggle" onclick="toggleHint(${i})">▼ Show implementation hint</button>
+              <div class="vc-hint" id="hint-${i}">${v.implementation_hint}</div>`:''}
+            ${v.documentation_url?`<div style="margin-top:6px"><a href="${v.documentation_url}" target="_blank" style="font-size:11px;color:var(--accent2)">📖 Documentation ↗</a></div>`:''}
+          </div>`).join('')}
+    </div>`;
+}
+
+function toggleHint(i) {
+  const h = document.getElementById('hint-'+i);
+  if (!h) return;
+  const btn = h.previousElementSibling;
+  const show = !h.classList.contains('show');
+  h.classList.toggle('show', show);
+  btn.textContent = show ? '▲ Hide implementation hint' : '▼ Show implementation hint';
+}
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   MULTI-PROVIDER
+══════════════════════════════════════════════════════════════════════════════ */
+async function renderMulti(el) {
+  if(!appTypes.length) appTypes = await api('/api/application-types');
+
+  el.innerHTML = `
+<div class="grid-2" style="gap:20px;align-items:start">
+  <div>
+    <div class="optimal-banner">
+      <span style="font-size:18px">✨</span>
+      <span style="flex:1;font-size:12px"><strong>Load optimal defaults</strong> to see which provider scores highest for a well-configured app.</span>
+      <button class="btn btn-green" style="padding:6px 14px;font-size:12px;white-space:nowrap" onclick="applyOptimalDefaultsMulti()">Apply Optimal Defaults</button>
+    </div>
+    <div class="card">
+      <div class="card-title"><span class="ct-icon">🎛️</span> Context Configuration ${sectionInfo('multi_overview')}</div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Application Type ${info('application_type','Application Type')}</label>
+          <select class="form-control" id="mp-apptype">
+            ${appTypes.map(a=>`<option value="${a.value}">${a.label}</option>`).join('')}
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Model Name ${info('model','Model Name')}</label>
+          <input class="form-control" id="mp-model" placeholder="optional" value=""/>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Input Tokens ${info('input_tokens','Input Tokens')}</label><input class="form-control" id="mp-input" type="number" value="15000"/></div>
+        <div class="form-group"><label>Output Tokens ${info('output_tokens','Output Tokens')}</label><input class="form-control" id="mp-output" type="number" value="3000"/></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>System Prompt Tokens ${info('system_prompt_tokens','System Prompt Tokens')}</label><input class="form-control" id="mp-sys" type="number" value="2000"/></div>
+        <div class="form-group"><label>Daily Requests ${info('daily_requests','Daily Requests')}</label><input class="form-control" id="mp-daily" type="number" value="20000"/></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Monthly Budget USD ${info('monthly_budget','Monthly Budget')}</label><input class="form-control" id="mp-budget" type="number" value="5000"/></div>
+        <div class="form-group"><label>Retry Rate (0–1) ${info('retry_rate','Retry Rate')}</label><input class="form-control" id="mp-retry" type="number" step="0.01" value="0.05"/></div>
+      </div>
+      <hr class="section-divider"/>
+      <div class="toggle-row">
+        <label class="toggle-item"><input type="checkbox" id="mp-caching"/> Prompt Caching ${info('prompt_caching','Prompt Caching')}</label>
+        <label class="toggle-item"><input type="checkbox" id="mp-batch"/> Batch Processing ${info('batch_processing','Batch Processing')}</label>
+        <label class="toggle-item"><input type="checkbox" id="mp-rag"/> RAG Enabled ${info('rag_enabled','RAG')}</label>
+        <label class="toggle-item"><input type="checkbox" id="mp-fulldoc"/> Full Doc in Context ${info('full_document_in_context','Full Doc')}</label>
+        <label class="toggle-item"><input type="checkbox" id="mp-maxtok" checked/> max_tokens Set ${info('max_tokens_set','max_tokens')}</label>
+        <label class="toggle-item"><input type="checkbox" id="mp-structured"/> Structured Output ${info('structured_output','Structured Output')}</label>
+        <label class="toggle-item"><input type="checkbox" id="mp-routing"/> Model Routing ${info('model_routing','Model Routing')}</label>
+      </div>
+      <button class="btn btn-primary" id="mp-run-btn" onclick="runMultiEval()" style="width:100%;margin-top:12px">
+        🌐 Evaluate All Providers
+      </button>
+    </div>
+  </div>
+
+  <div id="mp-results">
+    <div class="empty-state" style="padding:60px 24px">
+      <div class="es-icon">🌐</div>
+      <div class="es-text">Configure context and click <strong>Evaluate All Providers</strong><br/>
+        <span style="font-size:12px;color:var(--text3)">Click any provider row to see its full violation detail</span>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="mp-detail" style="margin-top:20px"></div>`;
+}
+
+async function runMultiEval() {
+  const btn = document.getElementById('mp-run-btn');
+  const resultsEl = document.getElementById('mp-results');
+  btn.disabled = true; btn.textContent = '⏳ Evaluating all providers…';
+  resultsEl.innerHTML = '<div class="loading-row" style="padding:40px 0"><div class="spinner"></div><span>Running all rule sets…</span></div>';
+
+  const body = {
+    model: document.getElementById('mp-model').value,
+    application_type: document.getElementById('mp-apptype').value,
+    input_tokens: +document.getElementById('mp-input').value,
+    output_tokens: +document.getElementById('mp-output').value,
+    system_prompt_tokens: +document.getElementById('mp-sys').value,
+    daily_requests: +document.getElementById('mp-daily').value,
+    monthly_budget_usd: +document.getElementById('mp-budget').value,
+    retry_rate: +document.getElementById('mp-retry').value,
+    prompt_caching_enabled: document.getElementById('mp-caching').checked,
+    batch_processing: document.getElementById('mp-batch').checked,
+    rag_enabled: document.getElementById('mp-rag').checked,
+    full_document_in_context: document.getElementById('mp-fulldoc').checked,
+    max_tokens_set: document.getElementById('mp-maxtok').checked,
+    structured_output: document.getElementById('mp-structured').checked,
+    model_routing_enabled: document.getElementById('mp-routing').checked,
+  };
+
+  try {
+    const result = await api('/api/evaluate/all', {method:'POST', body:JSON.stringify(body)});
+    lastMultiResult = result;
+    renderMultiResults(resultsEl, result);
+    toast('Multi-provider evaluation complete');
+  } catch(e) {
+    resultsEl.innerHTML = `<div class="empty-state"><div class="es-icon">⚠️</div><div class="es-text" style="color:var(--red)">${e.message}</div></div>`;
+    toast(e.message, false);
+  } finally {
+    btn.disabled = false; btn.textContent = '🌐 Evaluate All Providers';
+  }
+}
+
+function renderMultiResults(el, result) {
+  el.innerHTML = `
+    <div class="card">
+      <div class="card-title"><span class="ct-icon">📊</span> Provider Rankings ${sectionInfo('multi_overview')}</div>
+      <div style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center">
+        <span style="font-size:12px;color:var(--text3)">Overall avg: <strong style="color:var(--accent2)">${result.overall_score.toFixed(1)}/100</strong></span>
+        <span style="font-size:12px;color:var(--text3)">${result.total_violations} total violations</span>
+      </div>
+      <div style="font-size:11px;color:var(--text3);margin-bottom:10px">🏅 Medals = top 3. Click any row to see violation detail ↓</div>
+      ${result.rulesets.map((rs,i)=>{
+        const color = rs.score>=80?'var(--green)':rs.score>=60?'var(--yellow)':'var(--red)';
+        const pct = (rs.score/100*100).toFixed(1);
+        const medal = i===0?'🥇':i===1?'🥈':i===2?'🥉':'';
+        return `<div class="provider-bar-row" onclick="showProviderDetail('${rs.ruleset_id}')" style="cursor:pointer">
+          <div class="pb-rank">${medal||i+1}</div>
+          <div class="pb-name">${rs.ruleset_name.split('—')[0].trim()}</div>
+          <div class="pb-bar-wrap"><div class="pb-bar" style="width:${pct}%;background:${color}"></div></div>
+          <div class="pb-score" style="color:${color}">${rs.score.toFixed(1)}</div>
+          <div style="width:30px;text-align:center;font-size:11px;color:var(--text3)">${rs.violations}✗</div>
+        </div>`;
+      }).join('')}
+    </div>`;
+}
+
+function showProviderDetail(id) {
+  if(!lastMultiResult) return;
+  const rs = lastMultiResult.rulesets.find(r=>r.ruleset_id===id);
+  if(!rs) return;
+  const el = document.getElementById('mp-detail');
+  el.innerHTML = `
+    <div class="card">
+      <div class="card-title"><span class="ct-icon">🔍</span> ${rs.ruleset_name} — Violation Detail
+        <button class="btn btn-secondary" style="margin-left:auto;padding:4px 10px;font-size:11px" onclick="document.getElementById('mp-detail').innerHTML=''">✕ Close</button>
+      </div>
+      <div style="display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap">
+        <span class="badge badge-info">Score: ${rs.score.toFixed(1)}/100</span>
+        <span class="badge badge-critical">${rs.violations_detail.filter(v=>v.severity==='critical').length} Critical</span>
+        <span class="badge badge-warning">${rs.violations_detail.filter(v=>v.severity==='warning').length} Warning</span>
+        <span class="badge badge-pass">${rs.passed} Passed</span>
+      </div>
+      ${rs.violations_detail.length===0
+        ? '<div class="empty-state" style="padding:24px 0"><div class="es-icon">🎉</div><div class="es-text">All rules passed!</div></div>'
+        : rs.violations_detail.map((v,i)=>`
+          <div class="violation-card sev-${v.severity}">
+            <div class="vc-header">
+              <span class="vc-id">${v.rule_id}</span>
+              <span class="badge badge-${v.severity}">${v.severity.toUpperCase()}</span>
+              <span class="vc-name">${v.rule_name}</span>
+            </div>
+            <div class="vc-desc">${v.description}</div>
+            <div class="vc-rec">💡 ${v.recommendation}</div>
+            ${v.estimated_savings?`<div class="vc-savings">💰 ${v.estimated_savings}</div>`:''}
+          </div>`).join('')}
+    </div>`;
+  el.scrollIntoView({behavior:'smooth'});
+}
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   RULE CATALOG
+══════════════════════════════════════════════════════════════════════════════ */
+let allRules = [];
+let filteredRules = [];
+
+async function renderCatalog(el) {
+  if(!providersData.length) providersData = await api('/api/providers');
+  if(!catalogData.length) catalogData = await api('/api/catalog');
+
+  el.innerHTML = `
+    <div class="info-banner" style="margin-bottom:16px">
+      <span class="ib-icon">📋</span>
+      <span>Browse every optimization rule across all providers. Use filters to narrow by severity or category. ${sectionInfo('catalog_overview')}</span>
+    </div>
+    <div class="filter-bar">
+      <input class="form-control search" id="cat-search" placeholder="🔍  Search by name, description, or rule ID…" oninput="filterCatalog()"/>
+      <select class="form-control" id="cat-provider" onchange="filterCatalog()">
+        <option value="">All Providers</option>
+        ${providersData.map(p=>`<option value="${p.id}">${p.name.split('—')[0].trim()}</option>`).join('')}
+      </select>
+      <select class="form-control" id="cat-severity" onchange="filterCatalog()">
+        <option value="">All Severities</option>
+        <option value="critical">🔴 Critical</option>
+        <option value="warning">🟡 Warning</option>
+        <option value="optimization">🟣 Optimization</option>
+        <option value="info">🔵 Info</option>
+      </select>
+      <select class="form-control" id="cat-category" onchange="filterCatalog()">
+        <option value="">All Categories</option>
+      </select>
+      <span id="cat-count" style="font-size:12px;color:var(--text3);white-space:nowrap"></span>
+    </div>
+    <div class="card" style="padding:0;overflow:hidden">
+      <div style="overflow-x:auto">
+        <table class="rtable">
+          <thead>
+            <tr><th>Rule ID</th><th>Name</th><th>Provider</th><th>Severity</th><th>Category</th><th>Description</th><th>Tags</th></tr>
+          </thead>
+          <tbody id="cat-tbody"></tbody>
+        </table>
+      </div>
+    </div>`;
+
+  allRules = [];
+  await Promise.all(catalogData.map(async rs=>{
+    const rules = await api(`/api/rulesets/${rs.ruleset_id}/rules`);
+    rules.forEach(r=>allRules.push({...r, provider:rs.provider, ruleset_name:rs.ruleset_name}));
+  }));
+
+  const cats = [...new Set(allRules.map(r=>r.category))].sort();
+  const catSel = document.getElementById('cat-category');
+  cats.forEach(c=>{ const o=document.createElement('option'); o.value=c; o.textContent=c; catSel.appendChild(o); });
+  filteredRules = allRules;
+  renderCatalogTable();
+}
+
+function filterCatalog() {
+  const q = document.getElementById('cat-search').value.toLowerCase();
+  const prov = document.getElementById('cat-provider').value;
+  const sev = document.getElementById('cat-severity').value;
+  const cat = document.getElementById('cat-category').value;
+  filteredRules = allRules.filter(r=>{
+    if(prov && r.provider!==prov) return false;
+    if(sev && r.severity!==sev) return false;
+    if(cat && r.category!==cat) return false;
+    if(q && !`${r.id} ${r.name} ${r.description}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+  renderCatalogTable();
+}
+
+function renderCatalogTable() {
+  const tbody = document.getElementById('cat-tbody');
+  if(!tbody) return;
+  document.getElementById('cat-count').textContent = `${filteredRules.length} rules`;
+  if(filteredRules.length===0){
+    tbody.innerHTML=`<tr><td colspan="7" style="text-align:center;padding:32px;color:var(--text3)">No rules match the current filters</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = filteredRules.map(r=>`
+    <tr>
+      <td class="mono">${r.id}</td>
+      <td style="font-weight:500;color:var(--text);min-width:180px">${r.name}</td>
+      <td style="color:var(--text2)">${r.provider}</td>
+      <td><span class="badge badge-${r.severity}">${r.severity}</span></td>
+      <td><span class="tag">${r.category}</span></td>
+      <td class="desc">${r.description}</td>
+      <td><div class="tags">${r.tags.map(t=>`<span class="tag">${t}</span>`).join('')}</div></td>
+    </tr>`).join('');
+}
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   SCENARIOS
+══════════════════════════════════════════════════════════════════════════════ */
+const SCENARIOS = [
+  {
+    id:'unopt-chatbot', title:'Unoptimized Chatbot',
+    desc:'High-volume chatbot with no caching, no max_tokens, full document loading. Shows what a wasteful configuration scores.',
+    tags:['chatbot','anthropic','high-waste'],
+    provider:'anthropic', model:'claude-opus-4-6',
+    body:{input_tokens:12000,output_tokens:4000,system_prompt_tokens:2500,conversation_turns:15,
+      context_window_size:1000000,daily_requests:50000,monthly_budget_usd:5000,retry_rate:0.12,
+      prompt_caching_enabled:false,batch_processing:false,full_document_in_context:true,
+      rag_enabled:false,max_tokens_set:false,application_type:'chatbot'}
+  },
+  {
+    id:'rag-pipeline', title:'RAG Pipeline (unoptimized)',
+    desc:'Document retrieval app loading full docs. No reranking, no caching, real-time API. Classic over-spending pattern.',
+    tags:['rag','openai','context-heavy'],
+    provider:'openai', model:'gpt-5.4',
+    body:{input_tokens:280000,output_tokens:2000,system_prompt_tokens:1000,
+      context_window_size:272000,daily_requests:20000,monthly_budget_usd:8000,retry_rate:0.05,
+      prompt_caching_enabled:false,batch_processing:false,full_document_in_context:true,
+      rag_enabled:false,max_tokens_set:true,application_type:'rag'}
+  },
+  {
+    id:'batch-extractor', title:'Bulk Data Extractor (unoptimized)',
+    desc:'Nightly extraction pipeline using real-time API instead of batch mode — paying 2× unnecessarily.',
+    tags:['batch','google','extraction'],
+    provider:'google', model:'gemini-3-pro',
+    body:{input_tokens:5000,output_tokens:1000,system_prompt_tokens:800,
+      context_window_size:1000000,daily_requests:100000,monthly_budget_usd:10000,retry_rate:0.02,
+      prompt_caching_enabled:false,batch_processing:false,full_document_in_context:false,
+      rag_enabled:false,max_tokens_set:true,structured_output:false,application_type:'extraction'}
+  },
+  {
+    id:'optimized', title:'✨ Fully Optimized App',
+    desc:'Best-practice setup: caching (75% hit rate), RAG, model routing, structured output, right-sized budget. Target production state.',
+    tags:['optimized','best-practice','target'],
+    provider:'anthropic', model:'claude-sonnet-4-6',
+    body:{input_tokens:3500,output_tokens:800,system_prompt_tokens:1200,
+      context_window_size:200000,daily_requests:10000,monthly_budget_usd:2000,retry_rate:0.02,
+      error_rate:0.01,prompt_caching_enabled:true,cache_hit_rate:0.75,batch_processing:false,
+      full_document_in_context:false,rag_enabled:true,max_tokens_set:true,
+      structured_output:true,model_routing_enabled:true,application_type:'rag'}
+  },
+  {
+    id:'azure-enterprise', title:'Azure Enterprise App (unoptimized)',
+    desc:'High-volume Azure OpenAI, no PTUs, no budget set, high error rate. Common large-org anti-pattern.',
+    tags:['microsoft','azure','enterprise'],
+    provider:'microsoft', model:'gpt-4o',
+    body:{input_tokens:8000,output_tokens:2000,system_prompt_tokens:1200,
+      context_window_size:128000,daily_requests:200000,monthly_budget_usd:0,retry_rate:0.08,
+      error_rate:0.06,prompt_caching_enabled:false,batch_processing:false,
+      max_tokens_set:true,application_type:'chatbot'}
+  },
+  {
+    id:'llama-selfhost', title:'Self-hosted Llama (low volume)',
+    desc:'Self-hosted Llama 70B at only 500 req/day — managed API would likely be cheaper at this scale.',
+    tags:['meta','llama','self-hosted'],
+    provider:'meta', model:'llama-3.2-70b-instruct',
+    body:{input_tokens:4000,output_tokens:1000,context_window_size:128000,
+      daily_requests:500,monthly_budget_usd:1200,retry_rate:0.03,
+      max_tokens_set:true,application_type:'chatbot',metadata:{self_hosted:true}}
+  },
+];
+
+let selectedScenario = null;
+
+async function renderScenarios(el) {
+  el.innerHTML = `
+<div class="info-banner" style="margin-bottom:20px">
+  <span class="ib-icon">⚡</span>
+  <span>${sectionInfo('scenarios_overview')} Run the <strong>✨ Fully Optimized App</strong> to see a perfect-score configuration, then run a broken one to compare the violations.</span>
+</div>
+<div class="grid-2" style="gap:20px;align-items:start">
+  <div>
+    <div class="card">
+      <div class="card-title"><span class="ct-icon">⚡</span> Pre-built Scenarios</div>
+      <p style="font-size:12px;color:var(--text3);margin-bottom:14px">Click a scenario to preview its configuration, then click Run.</p>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        ${SCENARIOS.map(s=>`
+          <div class="scenario-card" id="sc-${s.id}" onclick="selectScenario('${s.id}')">
+            <div class="sc-title">${s.title}</div>
+            <div class="sc-desc">${s.desc}</div>
+            <div class="sc-tags">${s.tags.map(t=>`<span class="sc-tag">${t}</span>`).join('')}</div>
+          </div>`).join('')}
+      </div>
+    </div>
+  </div>
+  <div>
+    <div class="card" id="sc-preview" style="margin-bottom:16px">
+      <div class="card-title"><span class="ct-icon">📋</span> Selected Scenario</div>
+      <div id="sc-preview-body" style="font-size:13px;color:var(--text3)">Select a scenario on the left to preview its configuration.</div>
+    </div>
+    <button class="btn btn-primary" id="sc-run-btn" onclick="runScenario()" disabled style="width:100%;margin-bottom:16px">
+      ▶ Run Selected Scenario
+    </button>
+    <div id="sc-results">
+      <div class="empty-state" style="padding:40px 24px">
+        <div class="es-icon">🎯</div>
+        <div class="es-text">Select and run a scenario to see its evaluation</div>
+      </div>
+    </div>
+  </div>
+</div>`;
+}
+
+function selectScenario(id) {
+  selectedScenario = SCENARIOS.find(s=>s.id===id);
+  document.querySelectorAll('.scenario-card').forEach(el=>el.classList.remove('selected'));
+  document.getElementById('sc-'+id).classList.add('selected');
+  document.getElementById('sc-run-btn').disabled = false;
+
+  const s = selectedScenario;
+  const previewRows = Object.entries(s.body)
+    .filter(([k])=>!['metadata'].includes(k))
+    .map(([k,v])=>`<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--border)">
+      <span style="color:var(--text3)">${k.replace(/_/g,' ')}</span>
+      <span style="color:${typeof v==='boolean'?(v?'var(--green)':'var(--red)'):'var(--accent2)'};font-family:monospace;font-size:12px">${JSON.stringify(v)}</span>
+    </div>`).join('');
+
+  document.getElementById('sc-preview-body').innerHTML = `
+    <div style="margin-bottom:10px">
+      <strong style="color:var(--text)">${s.title}</strong>
+      <p style="color:var(--text2);font-size:12px;margin-top:4px">${s.desc}</p>
+    </div>
+    <div style="font-size:12px;max-height:300px;overflow-y:auto">
+      <div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--border2)">
+        <span style="color:var(--text3)">provider</span>
+        <span style="color:var(--accent2);font-family:monospace">"${s.provider}"</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--border2)">
+        <span style="color:var(--text3)">model</span>
+        <span style="color:var(--accent2);font-family:monospace">"${s.model}"</span>
+      </div>
+      ${previewRows}
+    </div>`;
+}
+
+async function runScenario() {
+  if(!selectedScenario) return;
+  const btn = document.getElementById('sc-run-btn');
+  const resultsEl = document.getElementById('sc-results');
+  btn.disabled=true; btn.textContent='⏳ Running…';
+  resultsEl.innerHTML='<div class="loading-row" style="padding:40px 0"><div class="spinner"></div><span>Evaluating scenario…</span></div>';
+
+  const body = {provider:selectedScenario.provider, model:selectedScenario.model, ...selectedScenario.body};
+  try {
+    const result = await api('/api/evaluate', {method:'POST', body:JSON.stringify(body)});
+    renderEvalResults(resultsEl, result);
+    toast(`Scenario "${selectedScenario.title}" complete`);
+  } catch(e) {
+    resultsEl.innerHTML=`<div class="empty-state"><div class="es-icon">⚠️</div><div class="es-text" style="color:var(--red)">${e.message}</div></div>`;
+    toast(e.message, false);
+  } finally {
+    btn.disabled=false; btn.textContent='▶ Run Selected Scenario';
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   HOW IT WORKS GUIDE
+══════════════════════════════════════════════════════════════════════════════ */
+function renderGuide(el) {
+  const sections = [
+    {icon:'🏗️', title:'What is the RulesEngine?',
+     body:`The RulesEngine is a token optimization auditing tool. You describe your AI application's usage context (token counts, feature flags, scale) and the engine evaluates it against provider-specific best-practice rules. The output is a score (0–100) and a prioritized list of violations with fix recommendations.`},
+    {icon:'📏', title:'How Scoring Works',
+     body:`Each rule has a weight (1–5). The score is computed as:<br/><div style="font-family:monospace;background:var(--bg3);padding:10px 14px;border-radius:7px;margin-top:8px;font-size:12px">score = (Σ weight of passed rules) / (Σ weight of all rules) × 100</div><br/>Critical violations carry the highest weight. Fixing them moves the score the most. <button class="help-btn" onclick="showHelp('score')">?</button>`},
+    {icon:'🔴', title:'Severity Levels',
+     body:`<strong style="color:var(--red)">Critical</strong> — Serious waste or reliability risk. Fix before launch.<br/><strong style="color:var(--yellow)">Warning</strong> — Significant improvement available. Address in first optimization sprint.<br/><strong style="color:var(--purple)">Optimization</strong> — Nice-to-have. Adds up at scale.<br/><strong style="color:var(--cyan)">Info</strong> — Informational. No action required. <button class="help-btn" onclick="showHelp('violations')">?</button>`},
+    {icon:'💡', title:'Top 5 Optimizations by Impact',
+     body:`<ol style="padding-left:20px;line-height:2.2">
+<li><strong>Enable Prompt Caching</strong> <button class="help-btn" onclick="showHelp('prompt_caching')">?</button> — cuts cached-prefix costs by 80–90%</li>
+<li><strong>Replace full-doc loading with RAG</strong> <button class="help-btn" onclick="showHelp('rag_enabled')">?</button> — reduces input tokens by 80–95%</li>
+<li><strong>Set max_tokens</strong> <button class="help-btn" onclick="showHelp('max_tokens_set')">?</button> — prevents runaway output costs</li>
+<li><strong>Enable Model Routing</strong> <button class="help-btn" onclick="showHelp('model_routing')">?</button> — routes simple tasks to cheaper models, saving 40–70%</li>
+<li><strong>Use Batch Processing</strong> <button class="help-btn" onclick="showHelp('batch_processing')">?</button> — 50% discount for async workloads</li>
+</ol>`},
+    {icon:'🔬', title:'Using the Evaluator',
+     body:`1. Select your provider and enter your model name<br/>2. Enter your <em>average per-request</em> token counts (not totals)<br/>3. Toggle the feature flags that match your current setup<br/>4. Enter your daily request volume and monthly budget<br/>5. Click <strong>Run Evaluation</strong><br/>6. Fix highest-severity violations first, then re-run to confirm improvement <button class="help-btn" onclick="showHelp('evaluator_overview')">?</button>`},
+    {icon:'🌐', title:'Using Multi-Provider Comparison',
+     body:`Enter your workload context once, evaluate against all providers simultaneously. The ranking shows which provider's rule set your configuration already satisfies most. Use to choose a provider for a new project, verify you're on the optimal platform, or understand which providers have better native tooling for your use case. <button class="help-btn" onclick="showHelp('multi_overview')">?</button>`},
+    {icon:'⚙️', title:'Extending the Engine',
+     body:`Add new rule sets by subclassing <code style="color:var(--accent2)">BaseRuleSet</code>, defining a context dataclass, and decorating with <code style="color:var(--accent2)">@RuleSetRegistry.register</code>. See <em>examples/custom_ruleset.py</em> for a full walkthrough. Future rule set types planned: Safety, Cost Forecasting, Latency.`},
+  ];
+
+  el.innerHTML = `
+<div class="info-banner" style="margin-bottom:20px">
+  <span class="ib-icon">📚</span>
+  <span>Comprehensive guide to the RulesEngine. Click any <strong>?</strong> button throughout the app for field-specific help popups.</span>
+</div>
+<div style="display:flex;flex-direction:column;gap:16px">
+  ${sections.map(s=>`
+    <div class="card">
+      <div class="card-title"><span class="ct-icon">${s.icon}</span> ${s.title}</div>
+      <div style="font-size:13px;color:var(--text2);line-height:1.8">${s.body}</div>
+    </div>`).join('')}
+
+  <div class="card" style="background:rgba(34,197,94,.04);border-color:rgba(34,197,94,.2)">
+    <div class="card-title"><span class="ct-icon">✨</span> Optimal Defaults Cheat Sheet</div>
+    <p style="font-size:12px;color:var(--text3);margin-bottom:14px">These values represent a well-optimized production RAG application on Anthropic's platform. Use as a starting point.</p>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12px">
+      ${Object.entries(OPTIMAL_DEFAULTS).map(([k,v])=>`
+        <div style="display:flex;justify-content:space-between;padding:5px 10px;background:var(--bg3);border-radius:5px">
+          <span style="color:var(--text3)">${k.replace(/_/g,' ')}</span>
+          <span style="color:${typeof v==='boolean'?(v?'var(--green)':'var(--red)'):'var(--accent2)'};font-family:monospace;font-weight:600">${JSON.stringify(v)}</span>
+        </div>`).join('')}
+    </div>
+    <div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap">
+      <button class="btn btn-primary" onclick="navigate('evaluator');setTimeout(applyOptimalDefaults,300)">🔬 Open Evaluator with Optimal Defaults</button>
+      <button class="btn btn-secondary" onclick="navigate('multi');setTimeout(applyOptimalDefaultsMulti,300)">🌐 Compare Providers with Optimal Defaults</button>
+    </div>
+  </div>
+</div>`;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   AGENT TUNING — STATE
+══════════════════════════════════════════════════════════════════════════════ */
+let agentProvidersData = [];
+let agentAppTypes = [];
+let agentFrameworks = [];
+let agentMemoryTypes = [];
+let agentTypes = [];
+let lastAgentEvalResult = null;
+let lastAgentMultiResult = null;
+let allAgentRules = [];
+let filteredAgentRules = [];
+
+const AGENT_OPTIMAL_DEFAULTS = {
+  provider: 'anthropic',
+  model: 'claude-sonnet-4-6',
+  framework: 'langchain',
+  agent_type: 'hierarchical',
+  application_type: 'research',
+  tool_count: 8,
+  avg_tool_calls_per_run: 5,
+  parallel_tool_calls: true,
+  dynamic_tool_selection: true,
+  structured_tool_output: true,
+  tool_timeout_ms: 10000,
+  retry_on_tool_failure: true,
+  max_iterations: 15,
+  memory_type: 'vector',
+  memory_compression_enabled: true,
+  checkpoint_enabled: true,
+  agent_state_tokens: 4000,
+  planning_enabled: true,
+  reflection_enabled: true,
+  goal_decomposition: true,
+  extended_thinking: false,
+  token_budget_per_run: 50000,
+  avg_input_tokens_per_run: 3000,
+  avg_output_tokens_per_run: 800,
+  avg_tool_response_tokens: 500,
+  daily_agent_runs: 1000,
+  monthly_budget_usd: 3000,
+  orchestrator_model: 'claude-sonnet-4-6',
+  subagent_model: 'claude-haiku-4-5',
+  guardrails_enabled: true,
+  human_in_the_loop: true,
+  observability_enabled: true,
+  audit_logging: true,
+  prompt_caching_enabled: true,
+  cache_hit_rate: 0.70,
+  model_routing_enabled: true,
+  streaming_enabled: true,
+  fallback_model_enabled: true,
+  context_compression_enabled: true,
+};
+
+function applyAgentOptimalDefaults() {
+  const d = AGENT_OPTIMAL_DEFAULTS;
+  const sv = (id,val)=>{ const el=document.getElementById(id); if(el) el.value=val; };
+  const sc = (id,val)=>{ const el=document.getElementById(id); if(el) el.checked=val; };
+  const se = (id,val)=>{ const el=document.getElementById(id); if(el) { for(let o of el.options) if(o.value===val){o.selected=true;break;} } };
+  sv('ag-model', d.model); sv('ag-orc-model', d.orchestrator_model); sv('ag-sub-model', d.subagent_model);
+  sv('ag-tool-count', d.tool_count); sv('ag-tool-calls', d.avg_tool_calls_per_run);
+  sv('ag-tool-timeout', d.tool_timeout_ms); sv('ag-max-iter', d.max_iterations);
+  sv('ag-state-tokens', d.agent_state_tokens); sv('ag-input-tok', d.avg_input_tokens_per_run);
+  sv('ag-output-tok', d.avg_output_tokens_per_run); sv('ag-tool-resp-tok', d.avg_tool_response_tokens);
+  sv('ag-budget-run', d.token_budget_per_run); sv('ag-daily-runs', d.daily_agent_runs);
+  sv('ag-monthly-budget', d.monthly_budget_usd); sv('ag-cache-hit', d.cache_hit_rate);
+  se('ag-framework', d.framework); se('ag-agent-type', d.agent_type); se('ag-app-type', d.application_type); se('ag-memory-type', d.memory_type);
+  sc('ag-parallel', d.parallel_tool_calls); sc('ag-dynamic-tools', d.dynamic_tool_selection);
+  sc('ag-structured-tools', d.structured_tool_output); sc('ag-retry-tools', d.retry_on_tool_failure);
+  sc('ag-mem-compress', d.memory_compression_enabled); sc('ag-checkpoint', d.checkpoint_enabled);
+  sc('ag-planning', d.planning_enabled); sc('ag-reflection', d.reflection_enabled);
+  sc('ag-decompose', d.goal_decomposition); sc('ag-thinking', d.extended_thinking);
+  sc('ag-guardrails', d.guardrails_enabled); sc('ag-hitl', d.human_in_the_loop);
+  sc('ag-observability', d.observability_enabled); sc('ag-audit', d.audit_logging);
+  sc('ag-caching', d.prompt_caching_enabled); sc('ag-routing', d.model_routing_enabled);
+  sc('ag-streaming', d.streaming_enabled); sc('ag-fallback', d.fallback_model_enabled);
+  sc('ag-ctx-compress', d.context_compression_enabled);
+  toast('Agent optimal defaults applied — click Run Agent Evaluation!');
+}
+
+function applyAgentOptimalDefaultsMulti() {
+  const d = AGENT_OPTIMAL_DEFAULTS;
+  const sv = (id,val)=>{ const el=document.getElementById(id); if(el) el.value=val; };
+  const sc = (id,val)=>{ const el=document.getElementById(id); if(el) el.checked=val; };
+  const se = (id,val)=>{ const el=document.getElementById(id); if(el) { for(let o of el.options) if(o.value===val){o.selected=true;break;} } };
+  sv('agm-model', d.model); sv('agm-tool-count', d.tool_count);
+  sv('agm-tool-calls', d.avg_tool_calls_per_run); sv('agm-max-iter', d.max_iterations);
+  sv('agm-daily-runs', d.daily_agent_runs); sv('agm-monthly-budget', d.monthly_budget_usd);
+  sv('agm-budget-run', d.token_budget_per_run);
+  se('agm-agent-type', d.agent_type); se('agm-app-type', d.application_type); se('agm-memory-type', d.memory_type);
+  sc('agm-parallel', d.parallel_tool_calls); sc('agm-planning', d.planning_enabled);
+  sc('agm-reflection', d.reflection_enabled); sc('agm-guardrails', d.guardrails_enabled);
+  sc('agm-hitl', d.human_in_the_loop); sc('agm-observability', d.observability_enabled);
+  sc('agm-caching', d.prompt_caching_enabled); sc('agm-routing', d.model_routing_enabled);
+  sc('agm-streaming', d.streaming_enabled); sc('agm-fallback', d.fallback_model_enabled);
+  toast('Agent optimal defaults applied — click Evaluate All Providers!');
+}
+
+/* ── Agent helpers ───────────────────────────────────────────────────────── */
+async function loadAgentMeta() {
+  if (!agentProvidersData.length) agentProvidersData = await api('/api/agent/providers');
+  if (!agentAppTypes.length)      agentAppTypes      = await api('/api/agent/application-types');
+  if (!agentFrameworks.length)    agentFrameworks    = await api('/api/agent/frameworks');
+  if (!agentMemoryTypes.length)   agentMemoryTypes   = await api('/api/agent/memory-types');
+  if (!agentTypes.length)         agentTypes         = await api('/api/agent/agent-types');
+}
+
+function buildAgentBody(prefix) {
+  const gv = id => { const el=document.getElementById(id); return el ? el.value : ''; };
+  const gc = id => { const el=document.getElementById(id); return el ? el.checked : false; };
+  const gn = id => +gv(id)||0;
+  const gf = id => parseFloat(gv(id))||0;
+  return {
+    provider: gv(`${prefix}-provider`) || '',
+    model: gv(`${prefix}-model`),
+    framework: gv(`${prefix}-framework`)||'custom',
+    agent_type: gv(`${prefix}-agent-type`),
+    application_type: gv(`${prefix}-app-type`),
+    tool_count: gn(`${prefix}-tool-count`),
+    avg_tool_calls_per_run: gf(`${prefix}-tool-calls`),
+    parallel_tool_calls: gc(`${prefix}-parallel`),
+    dynamic_tool_selection: gc(`${prefix}-dynamic-tools`),
+    structured_tool_output: gc(`${prefix}-structured-tools`),
+    tool_timeout_ms: gn(`${prefix}-tool-timeout`),
+    retry_on_tool_failure: gc(`${prefix}-retry-tools`),
+    max_iterations: gn(`${prefix}-max-iter`),
+    memory_type: gv(`${prefix}-memory-type`),
+    memory_compression_enabled: gc(`${prefix}-mem-compress`),
+    checkpoint_enabled: gc(`${prefix}-checkpoint`),
+    agent_state_tokens: gn(`${prefix}-state-tokens`),
+    planning_enabled: gc(`${prefix}-planning`),
+    reflection_enabled: gc(`${prefix}-reflection`),
+    goal_decomposition: gc(`${prefix}-decompose`),
+    extended_thinking: gc(`${prefix}-thinking`),
+    token_budget_per_run: gn(`${prefix}-budget-run`),
+    avg_input_tokens_per_run: gn(`${prefix}-input-tok`),
+    avg_output_tokens_per_run: gn(`${prefix}-output-tok`),
+    avg_tool_response_tokens: gn(`${prefix}-tool-resp-tok`),
+    daily_agent_runs: gn(`${prefix}-daily-runs`),
+    monthly_budget_usd: gf(`${prefix}-monthly-budget`),
+    guardrails_enabled: gc(`${prefix}-guardrails`),
+    human_in_the_loop: gc(`${prefix}-hitl`),
+    observability_enabled: gc(`${prefix}-observability`),
+    audit_logging: gc(`${prefix}-audit`),
+    prompt_caching_enabled: gc(`${prefix}-caching`),
+    cache_hit_rate: gf(`${prefix}-cache-hit`)||0,
+    model_routing_enabled: gc(`${prefix}-routing`),
+    streaming_enabled: gc(`${prefix}-streaming`),
+    fallback_model_enabled: gc(`${prefix}-fallback`),
+    context_compression_enabled: gc(`${prefix}-ctx-compress`),
+  };
+}
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   AGENT EVALUATOR
+══════════════════════════════════════════════════════════════════════════════ */
+async function renderAgentEvaluator(el) {
+  await loadAgentMeta();
+  const provOpts = agentProvidersData.map(p=>`<option value="${p.id}">${p.name.split('—')[0].trim()}</option>`).join('');
+  const appOpts  = agentAppTypes.map(a=>`<option value="${a.value}">${a.label}</option>`).join('');
+  const fwOpts   = agentFrameworks.map(a=>`<option value="${a.value}">${a.label}</option>`).join('');
+  const memOpts  = agentMemoryTypes.map(a=>`<option value="${a.value}">${a.label}</option>`).join('');
+  const atOpts   = agentTypes.map(a=>`<option value="${a.value}">${a.label}</option>`).join('');
+
+  el.innerHTML = `
+<div class="grid-2" style="gap:20px;align-items:start">
+  <div>
+    <div class="optimal-banner">
+      <span style="font-size:18px">🤖</span>
+      <span style="flex:1;font-size:12px"><strong>New here?</strong> Load optimal defaults to see a well-configured production agent configuration.</span>
+      <button class="btn btn-green" style="padding:6px 14px;font-size:12px;white-space:nowrap" onclick="applyAgentOptimalDefaults()">Apply Optimal Defaults</button>
+    </div>
+
+    <!-- Identity -->
+    <div class="card" style="margin-bottom:14px">
+      <div class="card-title"><span class="ct-icon">🏢</span> Provider &amp; Identity</div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Provider <button class="help-btn" onclick="showHelp('provider')">?</button></label>
+          <select class="form-control" id="ag-provider">${provOpts}</select>
+        </div>
+        <div class="form-group">
+          <label>Model <button class="help-btn" onclick="showHelp('model')">?</button></label>
+          <input class="form-control" id="ag-model" value="claude-sonnet-4-6"/>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Framework</label>
+          <select class="form-control" id="ag-framework">${fwOpts}</select>
+        </div>
+        <div class="form-group">
+          <label>Agent Type</label>
+          <select class="form-control" id="ag-agent-type">${atOpts}</select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Application Type <button class="help-btn" onclick="showHelp('application_type')">?</button></label>
+        <select class="form-control" id="ag-app-type">${appOpts}</select>
+      </div>
+    </div>
+
+    <!-- Tool config -->
+    <div class="card" style="margin-bottom:14px">
+      <div class="card-title"><span class="ct-icon">🔧</span> Tool Configuration</div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Tool Count</label>
+          <input class="form-control" id="ag-tool-count" type="number" value="8"/>
+        </div>
+        <div class="form-group">
+          <label>Avg Tool Calls / Run</label>
+          <input class="form-control" id="ag-tool-calls" type="number" step="0.5" value="5"/>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Tool Timeout (ms)</label>
+          <input class="form-control" id="ag-tool-timeout" type="number" value="10000"/>
+        </div>
+        <div class="form-group">
+          <label>Max Iterations</label>
+          <input class="form-control" id="ag-max-iter" type="number" value="15"/>
+        </div>
+      </div>
+      <div class="toggle-row">
+        <label class="toggle-item"><input type="checkbox" id="ag-parallel" checked/> Parallel Tool Calls</label>
+        <label class="toggle-item"><input type="checkbox" id="ag-dynamic-tools" checked/> Dynamic Tool Selection</label>
+        <label class="toggle-item"><input type="checkbox" id="ag-structured-tools" checked/> Structured Tool Output</label>
+        <label class="toggle-item"><input type="checkbox" id="ag-retry-tools" checked/> Retry on Tool Failure</label>
+      </div>
+    </div>
+
+    <!-- Memory -->
+    <div class="card" style="margin-bottom:14px">
+      <div class="card-title"><span class="ct-icon">🧠</span> Memory &amp; State</div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Memory Type</label>
+          <select class="form-control" id="ag-memory-type">${memOpts}</select>
+        </div>
+        <div class="form-group">
+          <label>Agent State Tokens</label>
+          <input class="form-control" id="ag-state-tokens" type="number" value="4000"/>
+        </div>
+      </div>
+      <div class="toggle-row">
+        <label class="toggle-item"><input type="checkbox" id="ag-mem-compress" checked/> Memory Compression</label>
+        <label class="toggle-item"><input type="checkbox" id="ag-checkpoint" checked/> Checkpoint / Resume</label>
+        <label class="toggle-item"><input type="checkbox" id="ag-ctx-compress" checked/> Context Compression</label>
+      </div>
+    </div>
+
+    <!-- Planning -->
+    <div class="card" style="margin-bottom:14px">
+      <div class="card-title"><span class="ct-icon">📋</span> Planning &amp; Reasoning</div>
+      <div class="toggle-row">
+        <label class="toggle-item"><input type="checkbox" id="ag-planning" checked/> Planning Step</label>
+        <label class="toggle-item"><input type="checkbox" id="ag-reflection" checked/> Reflection / Critique</label>
+        <label class="toggle-item"><input type="checkbox" id="ag-decompose" checked/> Goal Decomposition</label>
+        <label class="toggle-item"><input type="checkbox" id="ag-thinking"/> Extended Thinking</label>
+      </div>
+    </div>
+
+    <!-- Tokens & cost -->
+    <div class="card" style="margin-bottom:14px">
+      <div class="card-title"><span class="ct-icon">🔢</span> Token Counts &amp; Scale</div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Avg Input Tokens / Run</label>
+          <input class="form-control" id="ag-input-tok" type="number" value="3000"/>
+        </div>
+        <div class="form-group">
+          <label>Avg Output Tokens / Run</label>
+          <input class="form-control" id="ag-output-tok" type="number" value="800"/>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Avg Tool Response Tokens</label>
+          <input class="form-control" id="ag-tool-resp-tok" type="number" value="500"/>
+        </div>
+        <div class="form-group">
+          <label>Token Budget / Run</label>
+          <input class="form-control" id="ag-budget-run" type="number" value="50000"/>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Daily Agent Runs <button class="help-btn" onclick="showHelp('daily_requests')">?</button></label>
+          <input class="form-control" id="ag-daily-runs" type="number" value="1000"/>
+        </div>
+        <div class="form-group">
+          <label>Monthly Budget USD <button class="help-btn" onclick="showHelp('monthly_budget')">?</button></label>
+          <input class="form-control" id="ag-monthly-budget" type="number" value="3000"/>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Orchestrator Model</label>
+          <input class="form-control" id="ag-orc-model" value="claude-sonnet-4-6"/>
+        </div>
+        <div class="form-group">
+          <label>Subagent Model</label>
+          <input class="form-control" id="ag-sub-model" value="claude-haiku-4-5"/>
+        </div>
+      </div>
+    </div>
+
+    <!-- Safety & optimisations -->
+    <div class="card" style="margin-bottom:14px">
+      <div class="card-title"><span class="ct-icon">🛡️</span> Safety, Governance &amp; Optimisations</div>
+      <div class="toggle-row">
+        <label class="toggle-item"><input type="checkbox" id="ag-guardrails" checked/> Guardrails <button class="help-btn" onclick="showHelp('guardrails')">?</button></label>
+        <label class="toggle-item"><input type="checkbox" id="ag-hitl" checked/> Human-in-the-Loop</label>
+        <label class="toggle-item"><input type="checkbox" id="ag-observability" checked/> Observability / Tracing</label>
+        <label class="toggle-item"><input type="checkbox" id="ag-audit" checked/> Audit Logging</label>
+        <label class="toggle-item"><input type="checkbox" id="ag-caching" checked/> Prompt Caching <button class="help-btn" onclick="showHelp('prompt_caching')">?</button></label>
+        <label class="toggle-item"><input type="checkbox" id="ag-routing" checked/> Model Routing <button class="help-btn" onclick="showHelp('model_routing')">?</button></label>
+        <label class="toggle-item"><input type="checkbox" id="ag-streaming" checked/> Streaming</label>
+        <label class="toggle-item"><input type="checkbox" id="ag-fallback" checked/> Fallback Model</label>
+      </div>
+      <div class="form-group" style="max-width:200px;margin-top:4px">
+        <label>Cache Hit Rate (0–1)</label>
+        <input class="form-control" id="ag-cache-hit" type="number" step="0.05" min="0" max="1" value="0.70"/>
+      </div>
+    </div>
+
+    <button class="btn btn-primary" id="ag-run-btn" onclick="runAgentEval()" style="width:100%">
+      🤖 Run Agent Evaluation
+    </button>
+  </div>
+
+  <div id="ag-results">
+    <div class="empty-state" style="padding:60px 24px">
+      <div class="es-icon">🤖</div>
+      <div class="es-text">Configure your agent on the left and click <strong>Run Agent Evaluation</strong><br/><br/>
+        <button class="btn btn-green" style="margin-top:8px" onclick="applyAgentOptimalDefaults()">✨ Apply Optimal Defaults First</button>
+      </div>
+    </div>
+  </div>
+</div>`;
+}
+
+async function runAgentEval() {
+  const btn = document.getElementById('ag-run-btn');
+  const resultsEl = document.getElementById('ag-results');
+  btn.disabled = true; btn.textContent = '⏳ Evaluating…';
+  resultsEl.innerHTML = '<div class="loading-row" style="padding:40px 0"><div class="spinner"></div><span>Running agent rules…</span></div>';
+  const body = buildAgentBody('ag');
+  body.provider = document.getElementById('ag-provider').value;
+  body.orchestrator_model = document.getElementById('ag-orc-model').value;
+  body.subagent_model = document.getElementById('ag-sub-model').value;
+  try {
+    const result = await api('/api/agent/evaluate', {method:'POST', body:JSON.stringify(body)});
+    lastAgentEvalResult = result;
+    renderEvalResults(resultsEl, result);
+    toast('Agent evaluation complete');
+  } catch(e) {
+    resultsEl.innerHTML=`<div class="empty-state"><div class="es-icon">⚠️</div><div class="es-text" style="color:var(--red)">${e.message}</div></div>`;
+    toast(e.message, false);
+  } finally {
+    btn.disabled=false; btn.textContent='🤖 Run Agent Evaluation';
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   AGENT MULTI-PROVIDER
+══════════════════════════════════════════════════════════════════════════════ */
+async function renderAgentMulti(el) {
+  await loadAgentMeta();
+  const appOpts  = agentAppTypes.map(a=>`<option value="${a.value}">${a.label}</option>`).join('');
+  const memOpts  = agentMemoryTypes.map(a=>`<option value="${a.value}">${a.label}</option>`).join('');
+  const atOpts   = agentTypes.map(a=>`<option value="${a.value}">${a.label}</option>`).join('');
+
+  el.innerHTML = `
+<div class="grid-2" style="gap:20px;align-items:start">
+  <div>
+    <div class="optimal-banner">
+      <span style="font-size:18px">✨</span>
+      <span style="flex:1;font-size:12px"><strong>Load optimal defaults</strong> to see which provider scores highest for a well-configured agent.</span>
+      <button class="btn btn-green" style="padding:6px 14px;font-size:12px;white-space:nowrap" onclick="applyAgentOptimalDefaultsMulti()">Apply Optimal Defaults</button>
+    </div>
+    <div class="card">
+      <div class="card-title"><span class="ct-icon">🎛️</span> Agent Context Configuration</div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Agent Type</label>
+          <select class="form-control" id="agm-agent-type">${atOpts}</select>
+        </div>
+        <div class="form-group">
+          <label>Application Type</label>
+          <select class="form-control" id="agm-app-type">${appOpts}</select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Model (optional)</label>
+          <input class="form-control" id="agm-model" placeholder="e.g. gpt-4.1" value=""/>
+        </div>
+        <div class="form-group">
+          <label>Memory Type</label>
+          <select class="form-control" id="agm-memory-type">${memOpts}</select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Tool Count</label>
+          <input class="form-control" id="agm-tool-count" type="number" value="8"/>
+        </div>
+        <div class="form-group">
+          <label>Avg Tool Calls / Run</label>
+          <input class="form-control" id="agm-tool-calls" type="number" value="5"/>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Max Iterations</label>
+          <input class="form-control" id="agm-max-iter" type="number" value="15"/>
+        </div>
+        <div class="form-group">
+          <label>Token Budget / Run</label>
+          <input class="form-control" id="agm-budget-run" type="number" value="50000"/>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Daily Agent Runs</label>
+          <input class="form-control" id="agm-daily-runs" type="number" value="1000"/>
+        </div>
+        <div class="form-group">
+          <label>Monthly Budget USD</label>
+          <input class="form-control" id="agm-monthly-budget" type="number" value="3000"/>
+        </div>
+      </div>
+      <hr class="section-divider"/>
+      <div class="toggle-row">
+        <label class="toggle-item"><input type="checkbox" id="agm-parallel" checked/> Parallel Tool Calls</label>
+        <label class="toggle-item"><input type="checkbox" id="agm-planning" checked/> Planning Step</label>
+        <label class="toggle-item"><input type="checkbox" id="agm-reflection" checked/> Reflection</label>
+        <label class="toggle-item"><input type="checkbox" id="agm-guardrails" checked/> Guardrails</label>
+        <label class="toggle-item"><input type="checkbox" id="agm-hitl" checked/> Human-in-the-Loop</label>
+        <label class="toggle-item"><input type="checkbox" id="agm-observability" checked/> Observability</label>
+        <label class="toggle-item"><input type="checkbox" id="agm-caching" checked/> Prompt Caching</label>
+        <label class="toggle-item"><input type="checkbox" id="agm-routing" checked/> Model Routing</label>
+        <label class="toggle-item"><input type="checkbox" id="agm-streaming" checked/> Streaming</label>
+        <label class="toggle-item"><input type="checkbox" id="agm-fallback" checked/> Fallback Model</label>
+      </div>
+      <button class="btn btn-primary" id="agm-run-btn" onclick="runAgentMultiEval()" style="width:100%;margin-top:12px">
+        🔀 Evaluate All Agent Providers
+      </button>
+    </div>
+  </div>
+
+  <div id="agm-results">
+    <div class="empty-state" style="padding:60px 24px">
+      <div class="es-icon">🔀</div>
+      <div class="es-text">Configure agent context and click <strong>Evaluate All Agent Providers</strong><br/>
+        <span style="font-size:12px;color:var(--text3)">Click any provider row to see full violation detail</span>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="agm-detail" style="margin-top:20px"></div>`;
+}
+
+async function runAgentMultiEval() {
+  const btn = document.getElementById('agm-run-btn');
+  const resultsEl = document.getElementById('agm-results');
+  btn.disabled=true; btn.textContent='⏳ Evaluating all agent providers…';
+  resultsEl.innerHTML='<div class="loading-row" style="padding:40px 0"><div class="spinner"></div><span>Running all agent rule sets…</span></div>';
+  const body = buildAgentBody('agm');
+  try {
+    const result = await api('/api/agent/evaluate/all', {method:'POST', body:JSON.stringify(body)});
+    lastAgentMultiResult = result;
+    renderAgentMultiResults(resultsEl, result);
+    toast('Agent multi-provider evaluation complete');
+  } catch(e) {
+    resultsEl.innerHTML=`<div class="empty-state"><div class="es-icon">⚠️</div><div class="es-text" style="color:var(--red)">${e.message}</div></div>`;
+    toast(e.message, false);
+  } finally {
+    btn.disabled=false; btn.textContent='🔀 Evaluate All Agent Providers';
+  }
+}
+
+function renderAgentMultiResults(el, result) {
+  el.innerHTML = `
+    <div class="card">
+      <div class="card-title"><span class="ct-icon">📊</span> Agent Provider Rankings</div>
+      <div style="margin-bottom:10px;display:flex;justify-content:space-between">
+        <span style="font-size:12px;color:var(--text3)">Overall avg: <strong style="color:var(--accent2)">${result.overall_score.toFixed(1)}/100</strong></span>
+        <span style="font-size:12px;color:var(--text3)">${result.total_violations} total violations</span>
+      </div>
+      <div style="font-size:11px;color:var(--text3);margin-bottom:10px">Click any row for violation detail ↓</div>
+      ${result.rulesets.map((rs,i)=>{
+        const color=rs.score>=80?'var(--green)':rs.score>=60?'var(--yellow)':'var(--red)';
+        const pct=(rs.score/100*100).toFixed(1);
+        const medal=i===0?'🥇':i===1?'🥈':i===2?'🥉':'';
+        return `<div class="provider-bar-row" onclick="showAgentProviderDetail('${rs.ruleset_id}')" style="cursor:pointer">
+          <div class="pb-rank">${medal||i+1}</div>
+          <div class="pb-name">${rs.ruleset_name.split('—')[0].trim()}</div>
+          <div class="pb-bar-wrap"><div class="pb-bar" style="width:${pct}%;background:${color}"></div></div>
+          <div class="pb-score" style="color:${color}">${rs.score.toFixed(1)}</div>
+          <div style="width:30px;text-align:center;font-size:11px;color:var(--text3)">${rs.violations}✗</div>
+        </div>`;
+      }).join('')}
+    </div>`;
+}
+
+function showAgentProviderDetail(id) {
+  if(!lastAgentMultiResult) return;
+  const rs = lastAgentMultiResult.rulesets.find(r=>r.ruleset_id===id);
+  if(!rs) return;
+  const el = document.getElementById('agm-detail');
+  el.innerHTML = `
+    <div class="card">
+      <div class="card-title"><span class="ct-icon">🔍</span> ${rs.ruleset_name} — Violation Detail
+        <button class="btn btn-secondary" style="margin-left:auto;padding:4px 10px;font-size:11px" onclick="document.getElementById('agm-detail').innerHTML=''">✕ Close</button>
+      </div>
+      <div style="display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap">
+        <span class="badge badge-info">Score: ${rs.score.toFixed(1)}/100</span>
+        <span class="badge badge-critical">${rs.violations_detail.filter(v=>v.severity==='critical').length} Critical</span>
+        <span class="badge badge-warning">${rs.violations_detail.filter(v=>v.severity==='warning').length} Warning</span>
+        <span class="badge badge-pass">${rs.passed} Passed</span>
+      </div>
+      ${rs.violations_detail.length===0
+        ? '<div class="empty-state" style="padding:24px 0"><div class="es-icon">🎉</div><div class="es-text">All rules passed!</div></div>'
+        : rs.violations_detail.map((v,i)=>`
+          <div class="violation-card sev-${v.severity}">
+            <div class="vc-header">
+              <span class="vc-id">${v.rule_id}</span>
+              <span class="badge badge-${v.severity}">${v.severity.toUpperCase()}</span>
+              <span class="vc-name">${v.rule_name}</span>
+            </div>
+            <div class="vc-desc">${v.description}</div>
+            <div class="vc-rec">💡 ${v.recommendation}</div>
+            ${v.estimated_savings?`<div class="vc-savings">💰 ${v.estimated_savings}</div>`:''}
+            ${v.implementation_hint?`<button class="vc-toggle" onclick="toggleHint('agm-${i}')">▼ Show hint</button><div class="vc-hint" id="hint-agm-${i}">${v.implementation_hint}</div>`:''}
+          </div>`).join('')}
+    </div>`;
+  el.scrollIntoView({behavior:'smooth'});
+}
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   AGENT RULE CATALOG
+══════════════════════════════════════════════════════════════════════════════ */
+async function renderAgentCatalog(el) {
+  await loadAgentMeta();
+  const agentCatalogData = await api('/api/agent/catalog');
+
+  el.innerHTML = `
+    <div class="info-banner" style="margin-bottom:16px">
+      <span class="ib-icon">🗂️</span>
+      <span>Browse all <strong>AI Agent Tuning rules</strong> across every supported provider. Filter by severity, category, or provider to find specific optimisations.</span>
+    </div>
+    <div class="filter-bar">
+      <input class="form-control search" id="agcat-search" placeholder="🔍  Search agent rules…" oninput="filterAgentCatalog()"/>
+      <select class="form-control" id="agcat-provider" onchange="filterAgentCatalog()">
+        <option value="">All Providers</option>
+        ${agentProvidersData.map(p=>`<option value="${p.id}">${p.name.split('—')[0].trim()}</option>`).join('')}
+      </select>
+      <select class="form-control" id="agcat-severity" onchange="filterAgentCatalog()">
+        <option value="">All Severities</option>
+        <option value="critical">🔴 Critical</option>
+        <option value="warning">🟡 Warning</option>
+        <option value="optimization">🟣 Optimization</option>
+        <option value="info">🔵 Info</option>
+      </select>
+      <select class="form-control" id="agcat-category" onchange="filterAgentCatalog()">
+        <option value="">All Categories</option>
+      </select>
+      <span id="agcat-count" style="font-size:12px;color:var(--text3);white-space:nowrap"></span>
+    </div>
+    <div class="card" style="padding:0;overflow:hidden">
+      <div style="overflow-x:auto">
+        <table class="rtable">
+          <thead><tr><th>Rule ID</th><th>Name</th><th>Provider</th><th>Severity</th><th>Category</th><th>Description</th><th>Tags</th></tr></thead>
+          <tbody id="agcat-tbody"></tbody>
+        </table>
+      </div>
+    </div>`;
+
+  allAgentRules = [];
+  await Promise.all(agentCatalogData.map(async rs => {
+    const rules = await api(`/api/agent/rulesets/${rs.ruleset_id}/rules`);
+    rules.forEach(r => allAgentRules.push({...r, provider:rs.provider, ruleset_name:rs.ruleset_name}));
+  }));
+
+  const cats = [...new Set(allAgentRules.map(r=>r.category))].sort();
+  const catSel = document.getElementById('agcat-category');
+  cats.forEach(c=>{ const o=document.createElement('option'); o.value=c; o.textContent=c; catSel.appendChild(o); });
+  filteredAgentRules = allAgentRules;
+  renderAgentCatalogTable();
+}
+
+function filterAgentCatalog() {
+  const q = document.getElementById('agcat-search').value.toLowerCase();
+  const prov = document.getElementById('agcat-provider').value;
+  const sev = document.getElementById('agcat-severity').value;
+  const cat = document.getElementById('agcat-category').value;
+  filteredAgentRules = allAgentRules.filter(r=>{
+    if(prov && r.provider!==prov) return false;
+    if(sev && r.severity!==sev) return false;
+    if(cat && r.category!==cat) return false;
+    if(q && !`${r.id} ${r.name} ${r.description}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+  renderAgentCatalogTable();
+}
+
+function renderAgentCatalogTable() {
+  const tbody = document.getElementById('agcat-tbody');
+  if(!tbody) return;
+  document.getElementById('agcat-count').textContent = `${filteredAgentRules.length} rules`;
+  if(filteredAgentRules.length===0){
+    tbody.innerHTML=`<tr><td colspan="7" style="text-align:center;padding:32px;color:var(--text3)">No rules match the current filters</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = filteredAgentRules.map(r=>`
+    <tr>
+      <td class="mono">${r.id}</td>
+      <td style="font-weight:500;color:var(--text);min-width:180px">${r.name}</td>
+      <td style="color:var(--text2)">${r.provider}</td>
+      <td><span class="badge badge-${r.severity}">${r.severity}</span></td>
+      <td><span class="tag">${r.category}</span></td>
+      <td class="desc">${r.description}</td>
+      <td><div class="tags">${r.tags.map(t=>`<span class="tag">${t}</span>`).join('')}</div></td>
+    </tr>`).join('');
+}
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   INIT
+══════════════════════════════════════════════════════════════════════════════ */
+async function init() {
+  try {
+    await api('/api/health');
+    document.getElementById('api-status').textContent = 'API Connected';
+    document.querySelector('.status-dot').style.background = 'var(--green)';
+  } catch(e) {
+    document.getElementById('api-status').textContent = 'API Offline';
+    document.querySelector('.status-dot').style.background = 'var(--red)';
+  }
+  renderPage('dashboard');
+}
+
+init();
+</script>
+</body>
+</html>

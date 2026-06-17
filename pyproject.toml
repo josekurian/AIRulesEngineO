@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "airulesengineo"
+version = "0.1.0"
+description = "OpenAI-first deterministic AI rule engine foundation"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "HybridGen AI", email = "jose@hybridgenai.com" }]
+keywords = ["rules-engine", "ai-governance", "openai", "agents", "policy"]
+dependencies = [
+    "fastapi>=0.111.0",
+    "openai>=1.0.0",
+    "pydantic>=2.0.0",
+    "uvicorn[standard]>=0.29.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.4",
+    "pytest-cov>=4.1",
+    "ruff>=0.1",
+    "mypy>=1.5",
+]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["rules_engine*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-v --tb=short"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"

@@ -1,0 +1,61 @@
+version: "3.9"
+
+services:
+
+  # ── Web server (API + frontend) ──────────────────────────────────────────────
+  web:
+    build:
+      context: .
+      target: runtime
+    image: rules-engine:latest
+    container_name: rules-engine-web
+    command: ["uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    ports:
+      - "8000:8000"
+    environment:
+      - PYTHONPATH=/app
+    volumes:
+      - ./rules_engine:/app/rules_engine:ro
+      - ./api:/app/api:ro
+      - ./static:/app/static:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    restart: unless-stopped
+
+  # ── Dev server with auto-reload ───────────────────────────────────────────────
+  dev:
+    build:
+      context: .
+      target: runtime
+    image: rules-engine:latest
+    container_name: rules-engine-dev
+    command: ["uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+    ports:
+      - "8000:8000"
+    environment:
+      - PYTHONPATH=/app
+    volumes:
+      - ./rules_engine:/app/rules_engine
+      - ./api:/app/api
+      - ./static:/app/static
+      - ./tests:/app/tests
+    profiles: ["dev"]
+
+  # ── Test runner ───────────────────────────────────────────────────────────────
+  test:
+    build:
+      context: .
+      target: runtime
+    image: rules-engine:latest
+    container_name: rules-engine-test
+    command: ["python", "-m", "pytest", "tests/", "-v", "-p", "no:cacheprovider"]
+    environment:
+      - PYTHONPATH=/app
+    volumes:
+      - ./rules_engine:/app/rules_engine:ro
+      - ./tests:/app/tests:ro
+    profiles: ["test"]
