@@ -16,6 +16,6 @@ env/
 .run/
 logs/
 *.log
+~$*.docx
 dist/
 build/
-
