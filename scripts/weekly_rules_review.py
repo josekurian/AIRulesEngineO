@@ -11,8 +11,8 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from rules_engine.ai import WeeklyRuleMaintenanceAgent
-from rules_engine.catalogs.urf.catalog import DEFAULT_CATALOG_PATH
+from rules_engine.ai import WeeklyRuleMaintenanceAgent  # noqa: E402
+from rules_engine.catalogs.urf.catalog import DEFAULT_CATALOG_PATH  # noqa: E402
 
 
 def main() -> int:

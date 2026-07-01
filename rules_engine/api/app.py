@@ -7,7 +7,8 @@ import hashlib
 import json
 import time
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
+from uuid import uuid4
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.openapi.docs import get_swagger_ui_html
@@ -15,6 +16,7 @@ from fastapi.openapi.utils import get_openapi
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 
 from rules_engine.ai import AgentReportRequest, RuleEngineReportAgent
+from rules_engine.api.auth import AuthPrincipal, auth_is_configured, authenticate_headers, supported_auth_matrix
 from rules_engine.api.schemas import (
     API_VERSION,
     AgentTuningEvaluateRequest,
@@ -22,6 +24,8 @@ from rules_engine.api.schemas import (
     ApprovalResponse,
     ApprovalsResponse,
     AgentEvaluateResponse,
+    AuthMethodsResponse,
+    AuthWhoAmIResponse,
     AuditRunResponse,
     AuditRunsResponse,
     BenchmarkSummary,
@@ -156,12 +160,43 @@ def require_api_key(
     x_api_key: Annotated[str | None, Header(alias="X-API-Key")] = None,
     authorization: Annotated[str | None, Header(alias="Authorization")] = None,
 ) -> None:
-    expected = os.getenv("AIRULESENGINE_API_KEY")
-    if not expected:
-        return
-    bearer = authorization.removeprefix("Bearer ").strip() if authorization else None
-    if x_api_key != expected and bearer != expected:
-        raise HTTPException(status_code=401, detail="Missing or invalid API key.")
+    try:
+        authenticate_headers(x_api_key=x_api_key, authorization=authorization)
+    except PermissionError as exc:
+        raise HTTPException(status_code=401, detail=str(exc)) from exc
+
+
+def get_current_principal(
+    x_api_key: Annotated[str | None, Header(alias="X-API-Key")] = None,
+    authorization: Annotated[str | None, Header(alias="Authorization")] = None,
+) -> AuthPrincipal | None:
+    try:
+        return authenticate_headers(x_api_key=x_api_key, authorization=authorization)
+    except PermissionError as exc:
+        raise HTTPException(status_code=401, detail=str(exc)) from exc
+
+
+def get_optional_principal(
+    x_api_key: Annotated[str | None, Header(alias="X-API-Key")] = None,
+    authorization: Annotated[str | None, Header(alias="Authorization")] = None,
+) -> AuthPrincipal | None:
+    if not auth_is_configured() and not x_api_key and not authorization:
+        return None
+    return get_current_principal(x_api_key=x_api_key, authorization=authorization)
+
+
+def require_any_scope(*scopes: str):
+    def dependency(principal: Annotated[AuthPrincipal | None, Depends(get_optional_principal)]) -> AuthPrincipal | None:
+        if principal is None:
+            return None
+        if scopes and not any(principal.has_scope(scope) for scope in scopes):
+            raise HTTPException(
+                status_code=403,
+                detail=f"Missing required scope. Need one of: {', '.join(scopes)}",
+            )
+        return principal
+
+    return dependency
 
 
 def create_app() -> FastAPI:
@@ -177,19 +212,43 @@ def create_app() -> FastAPI:
     )
 
     @app.exception_handler(HTTPException)
-    async def http_exception_handler(_request: Request, exc: HTTPException):
+    async def http_exception_handler(request: Request, exc: HTTPException):
         detail = exc.detail if isinstance(exc.detail, str) else str(exc.detail)
-        return JSONResponse(
+        request_id = getattr(request.state, "request_id", None)
+        response = JSONResponse(
             status_code=exc.status_code,
-            content=ErrorEnvelope(error="http_error", detail=detail).model_dump(),
+            content=ErrorEnvelope(
+                error="http_error",
+                detail=detail,
+                request_id=request_id,
+            ).model_dump(),
         )
+        if request_id:
+            response.headers["X-Request-ID"] = request_id
+        return response
 
     @app.exception_handler(Exception)
-    async def general_exception_handler(_request: Request, exc: Exception):
-        return JSONResponse(
+    async def general_exception_handler(request: Request, exc: Exception):
+        request_id = getattr(request.state, "request_id", None)
+        response = JSONResponse(
             status_code=500,
-            content=ErrorEnvelope(error=type(exc).__name__, detail=str(exc)).model_dump(),
+            content=ErrorEnvelope(
+                error=type(exc).__name__,
+                detail=str(exc),
+                request_id=request_id,
+            ).model_dump(),
         )
+        if request_id:
+            response.headers["X-Request-ID"] = request_id
+        return response
+
+    @app.middleware("http")
+    async def request_id_middleware(request: Request, call_next):
+        request_id = request.headers.get("X-Request-ID") or f"req_{uuid4().hex}"
+        request.state.request_id = request_id
+        response = await call_next(request)
+        response.headers["X-Request-ID"] = request_id
+        return response
 
     @app.get("/health", response_model=HealthResponse, tags=["system"])
     def health(catalog: Annotated[URFCatalog, Depends(get_catalog)]) -> HealthResponse:
@@ -226,6 +285,19 @@ def create_app() -> FastAPI:
     def ready(catalog: Annotated[URFCatalog, Depends(get_catalog)]) -> HealthResponse:
         return health(catalog)
 
+    @app.get("/auth/methods", response_model=AuthMethodsResponse, tags=["auth"])
+    def auth_methods() -> AuthMethodsResponse:
+        return AuthMethodsResponse(strategies=supported_auth_matrix())
+
+    @app.get("/auth/whoami", response_model=AuthWhoAmIResponse, tags=["auth"])
+    def auth_whoami(
+        principal: Annotated[AuthPrincipal | None, Depends(get_optional_principal)],
+    ) -> AuthWhoAmIResponse:
+        return AuthWhoAmIResponse(
+            authenticated=principal is not None,
+            principal=principal.model_dump(mode="json") if principal is not None else None,
+        )
+
     @app.get("/catalogs", response_model=CatalogsResponse, tags=["catalogs"])
     def catalogs(catalog: Annotated[URFCatalog, Depends(get_catalog)]) -> CatalogsResponse:
         return CatalogsResponse(catalogs=[_catalog_summary(catalog)])
@@ -260,7 +332,7 @@ def create_app() -> FastAPI:
         "/catalogs/import/validate",
         response_model=CatalogImportResponse,
         tags=["catalogs"],
-        dependencies=[Depends(require_api_key)],
+        dependencies=[Depends(require_any_scope("catalogs.write"))],
     )
     def catalog_import_validate(request: CatalogImportRequest) -> CatalogImportResponse:
         report = validate_catalog_source(request.path)
@@ -375,20 +447,31 @@ def create_app() -> FastAPI:
     @app.get("/overrides", response_model=OverrideSummary, tags=["overrides"])
     def overrides(
         store: Annotated[InMemoryGovernanceStore, Depends(get_governance_store)],
+        rule_id: str | None = None,
+        active_only: bool = False,
     ) -> OverrideSummary:
+        records = store.list_overrides(rule_id=rule_id, active_only=active_only)
         return OverrideSummary(
             status="available",
-            overrides=[
-                record.model_dump(mode="json")
-                for record in store.list_overrides(active_only=False)
-            ],
+            overrides=[record.model_dump(mode="json") for record in records],
+            total=len(records),
         )
+
+    @app.get("/overrides/{override_id}", response_model=OverrideResponse, tags=["overrides"])
+    def get_override(
+        override_id: str,
+        store: Annotated[InMemoryGovernanceStore, Depends(get_governance_store)],
+    ) -> OverrideResponse:
+        record = store.get_override(override_id)
+        if record is None:
+            raise HTTPException(status_code=404, detail=f"Unknown override: {override_id}")
+        return OverrideResponse(override=record.model_dump(mode="json"))
 
     @app.post(
         "/overrides",
         response_model=OverrideResponse,
         tags=["overrides"],
-        dependencies=[Depends(require_api_key)],
+        dependencies=[Depends(require_any_scope("governance.write", "overrides.write"))],
     )
     def create_override(
         request: CreateOverrideRequest,
@@ -411,15 +494,25 @@ def create_app() -> FastAPI:
         "/overrides/{override_id}",
         response_model=OverrideResponse,
         tags=["overrides"],
-        dependencies=[Depends(require_api_key)],
+        dependencies=[Depends(require_any_scope("governance.write", "overrides.write"))],
     )
     def revoke_override(
         override_id: str,
         store: Annotated[InMemoryGovernanceStore, Depends(get_governance_store)],
+        audit_store: Annotated[InMemoryAuditStore, Depends(get_audit_store)],
     ) -> OverrideResponse:
         record = store.revoke_override(override_id)
         if record is None:
             raise HTTPException(status_code=404, detail=f"Unknown override: {override_id}")
+        audit_store.append(
+            AuditRunRecord(
+                kind="governance_action",
+                status="succeeded",
+                request={"operation": "revoke_override", "override_id": override_id},
+                response=record.model_dump(mode="json"),
+                override_state=record.model_dump(mode="json"),
+            )
+        )
         return OverrideResponse(override=record.model_dump(mode="json"))
 
     @app.get("/self-tests", response_model=SelfTestSummary, tags=["operations"])
@@ -452,7 +545,12 @@ def create_app() -> FastAPI:
             }
         )
 
-    @app.post("/rules/review/run", response_model=RuleMonitorRunResponse, tags=["rule-monitor"])
+    @app.post(
+        "/rules/review/run",
+        response_model=RuleMonitorRunResponse,
+        tags=["rule-monitor"],
+        dependencies=[Depends(require_any_scope("rules.write", "governance.write"))],
+    )
     def run_rule_review(
         catalog: Annotated[URFCatalog, Depends(get_catalog)],
         audit_store: Annotated[InMemoryAuditStore, Depends(get_audit_store)],
@@ -514,7 +612,12 @@ def create_app() -> FastAPI:
             },
         )
 
-    @app.get("/rules/health", response_model=RuleHealthResponse, tags=["rule-monitor"])
+    @app.get(
+        "/rules/health",
+        response_model=RuleHealthResponse,
+        tags=["rule-monitor"],
+        dependencies=[Depends(require_any_scope("rules.read", "governance.read"))],
+    )
     def rule_health(
         monitor_store: Annotated[InMemoryRuleMonitorStore, Depends(get_rule_monitor_store)],
         status: str | None = None,
@@ -528,7 +631,12 @@ def create_app() -> FastAPI:
             ]
         )
 
-    @app.get("/rules/research-updates", response_model=ResearchUpdatesResponse, tags=["rule-monitor"])
+    @app.get(
+        "/rules/research-updates",
+        response_model=ResearchUpdatesResponse,
+        tags=["rule-monitor"],
+        dependencies=[Depends(require_any_scope("rules.read", "governance.read"))],
+    )
     def rule_research_updates(
         monitor_store: Annotated[InMemoryRuleMonitorStore, Depends(get_rule_monitor_store)],
         limit: int = 100,
@@ -537,7 +645,12 @@ def create_app() -> FastAPI:
             updates=[record.model_dump(mode="json") for record in monitor_store.list_research_updates(limit=limit)]
         )
 
-    @app.get("/rules/proposals", response_model=RuleProposalsResponse, tags=["rule-monitor"])
+    @app.get(
+        "/rules/proposals",
+        response_model=RuleProposalsResponse,
+        tags=["rule-monitor"],
+        dependencies=[Depends(require_any_scope("rules.read", "governance.read"))],
+    )
     def rule_proposals(
         monitor_store: Annotated[InMemoryRuleMonitorStore, Depends(get_rule_monitor_store)],
         status: str | None = None,
@@ -554,7 +667,7 @@ def create_app() -> FastAPI:
         "/rules/proposals/{proposal_id}/decision",
         response_model=RuleProposalDecisionResponse,
         tags=["rule-monitor"],
-        dependencies=[Depends(require_api_key)],
+        dependencies=[Depends(require_any_scope("governance.write", "rules.write"))],
     )
     def decide_rule_proposal(
         proposal_id: str,
@@ -935,37 +1048,100 @@ def create_app() -> FastAPI:
         "/approvals",
         response_model=ApprovalResponse,
         tags=["governance"],
-        dependencies=[Depends(require_api_key)],
+        dependencies=[Depends(require_any_scope("governance.write", "approvals.write"))],
     )
     def create_approval(
         request: CreateApprovalRequest,
         store: Annotated[InMemoryGovernanceStore, Depends(get_governance_store)],
+        audit_store: Annotated[InMemoryAuditStore, Depends(get_audit_store)],
     ) -> ApprovalResponse:
         record = store.create_approval(ApprovalRecord(**request.model_dump()))
+        audit_store.append(
+            AuditRunRecord(
+                kind="governance_action",
+                status="pending_approval",
+                request={"operation": "create_approval", **request.model_dump(mode="json")},
+                response=record.model_dump(mode="json"),
+                approval_state=record.model_dump(mode="json"),
+            )
+        )
         return ApprovalResponse(approval=record.model_dump(mode="json"))
 
     @app.post(
         "/approvals/{approval_id}/decision",
         response_model=ApprovalResponse,
         tags=["governance"],
-        dependencies=[Depends(require_api_key)],
+        dependencies=[Depends(require_any_scope("governance.write", "approvals.write"))],
     )
     def decide_approval(
         approval_id: str,
         request: ApprovalDecisionRequest,
         store: Annotated[InMemoryGovernanceStore, Depends(get_governance_store)],
+        audit_store: Annotated[InMemoryAuditStore, Depends(get_audit_store)],
     ) -> ApprovalResponse:
+        existing = store.get_approval(approval_id)
+        if existing is None:
+            raise HTTPException(status_code=404, detail=f"Unknown approval: {approval_id}")
+        if not existing.is_pending():
+            raise HTTPException(status_code=409, detail=f"Approval already decided: {approval_id}")
         record = store.decide_approval(
             approval_id,
             status=request.status,
             decided_by=request.decided_by,
             reason=request.reason,
         )
-        if record is None:
-            raise HTTPException(status_code=404, detail=f"Unknown approval: {approval_id}")
+        assert record is not None
+        audit_store.append(
+            AuditRunRecord(
+                kind="governance_action",
+                status="succeeded",
+                request={
+                    "operation": "decide_approval",
+                    "approval_id": approval_id,
+                    **request.model_dump(mode="json"),
+                },
+                response=record.model_dump(mode="json"),
+                approval_state=record.model_dump(mode="json"),
+            )
+        )
         return ApprovalResponse(approval=record.model_dump(mode="json"))
 
-    @app.get("/audit/runs", response_model=AuditRunsResponse, tags=["audit"])
+    @app.post(
+        "/governance/approvals/{approval_id}/approve",
+        response_model=ApprovalResponse,
+        tags=["governance"],
+        dependencies=[Depends(require_any_scope("governance.write", "approvals.write"))],
+    )
+    def approve_approval(
+        approval_id: str,
+        request: ApprovalDecisionRequest,
+        store: Annotated[InMemoryGovernanceStore, Depends(get_governance_store)],
+        audit_store: Annotated[InMemoryAuditStore, Depends(get_audit_store)],
+    ) -> ApprovalResponse:
+        request = request.model_copy(update={"status": "approved"})
+        return decide_approval(approval_id, request, store, audit_store)
+
+    @app.post(
+        "/governance/approvals/{approval_id}/reject",
+        response_model=ApprovalResponse,
+        tags=["governance"],
+        dependencies=[Depends(require_any_scope("governance.write", "approvals.write"))],
+    )
+    def reject_approval(
+        approval_id: str,
+        request: ApprovalDecisionRequest,
+        store: Annotated[InMemoryGovernanceStore, Depends(get_governance_store)],
+        audit_store: Annotated[InMemoryAuditStore, Depends(get_audit_store)],
+    ) -> ApprovalResponse:
+        request = request.model_copy(update={"status": "rejected"})
+        return decide_approval(approval_id, request, store, audit_store)
+
+    @app.get(
+        "/audit/runs",
+        response_model=AuditRunsResponse,
+        tags=["audit"],
+        dependencies=[Depends(require_any_scope("audit.read", "governance.read"))],
+    )
     def audit_runs(
         audit_store: Annotated[InMemoryAuditStore, Depends(get_audit_store)],
         kind: str | None = None,
@@ -975,7 +1151,12 @@ def create_app() -> FastAPI:
             runs=[record.model_dump(mode="json") for record in audit_store.list_runs(kind=kind, limit=limit)]
         )
 
-    @app.get("/audit/runs/{run_id}", response_model=AuditRunResponse, tags=["audit"])
+    @app.get(
+        "/audit/runs/{run_id}",
+        response_model=AuditRunResponse,
+        tags=["audit"],
+        dependencies=[Depends(require_any_scope("audit.read", "governance.read"))],
+    )
     def audit_run(
         run_id: str,
         audit_store: Annotated[InMemoryAuditStore, Depends(get_audit_store)],
@@ -993,19 +1174,35 @@ def create_app() -> FastAPI:
     def optimization_compatibility_baseline() -> CompatibilityBaselineResponse:
         return compatibility_baseline()
 
-    @app.post("/optimization/capabilities", tags=["optimization"])
+    @app.post(
+        "/optimization/capabilities",
+        tags=["optimization"],
+        dependencies=[Depends(require_any_scope("optimization.read", "governance.read"))],
+    )
     def optimization_capabilities(request: OptimizationRequest) -> dict[str, Any]:
         return build_capability_registry(request)
 
-    @app.post("/optimization/runtime-identity", tags=["optimization"])
+    @app.post(
+        "/optimization/runtime-identity",
+        tags=["optimization"],
+        dependencies=[Depends(require_any_scope("optimization.read", "governance.read"))],
+    )
     def optimization_runtime_identity(request: OptimizationRequest) -> dict[str, Any]:
         return build_runtime_identity_view(request)
 
-    @app.post("/optimization/operations-dashboard", tags=["optimization"])
+    @app.post(
+        "/optimization/operations-dashboard",
+        tags=["optimization"],
+        dependencies=[Depends(require_any_scope("optimization.read", "governance.read"))],
+    )
     def optimization_operations_dashboard(request: OptimizationRequest) -> dict[str, Any]:
         return build_operations_dashboard(request)
 
-    @app.post("/optimization/rollout-governance", tags=["optimization"])
+    @app.post(
+        "/optimization/rollout-governance",
+        tags=["optimization"],
+        dependencies=[Depends(require_any_scope("optimization.read", "governance.read"))],
+    )
     def optimization_rollout_governance(request: OptimizationRequest) -> dict[str, Any]:
         return build_rollout_governance(request)
 
@@ -1014,6 +1211,7 @@ def create_app() -> FastAPI:
         "/optimization/optimize",
         response_model=OptimizationResponse | OptimizationJobResponse,
         tags=["optimization"],
+        dependencies=[Depends(require_any_scope("optimization.write", "governance.write"))],
     )
     def optimization_optimize(
         request: OptimizationRequest,
@@ -1036,6 +1234,7 @@ def create_app() -> FastAPI:
         "/optimization/validate",
         response_model=OptimizationResponse | OptimizationJobResponse,
         tags=["optimization"],
+        dependencies=[Depends(require_any_scope("optimization.write", "governance.write"))],
     )
     def optimization_validate(
         request: OptimizationRequest,
@@ -1058,6 +1257,7 @@ def create_app() -> FastAPI:
         "/optimization/simulate",
         response_model=OptimizationResponse | OptimizationJobResponse,
         tags=["optimization"],
+        dependencies=[Depends(require_any_scope("optimization.write", "governance.write"))],
     )
     def optimization_simulate(
         request: OptimizationRequest,
@@ -1080,6 +1280,7 @@ def create_app() -> FastAPI:
         "/optimization/certify",
         response_model=OptimizationResponse | OptimizationJobResponse,
         tags=["optimization"],
+        dependencies=[Depends(require_any_scope("optimization.write", "governance.write"))],
     )
     def optimization_certify(
         request: OptimizationRequest,
@@ -1101,6 +1302,7 @@ def create_app() -> FastAPI:
         "/optimization/jobs/{job_id}",
         response_model=OptimizationJobResponse,
         tags=["optimization"],
+        dependencies=[Depends(require_any_scope("optimization.read", "governance.read"))],
     )
     def optimization_job(
         job_id: str,
@@ -1111,7 +1313,11 @@ def create_app() -> FastAPI:
             raise HTTPException(status_code=404, detail=f"Unknown optimization job: {job_id}")
         return job
 
-    @app.get("/optimization/jobs/{job_id}/events", tags=["optimization"])
+    @app.get(
+        "/optimization/jobs/{job_id}/events",
+        tags=["optimization"],
+        dependencies=[Depends(require_any_scope("optimization.read", "governance.read"))],
+    )
     def optimization_job_events(
         job_id: str,
         job_store: Annotated[InMemoryOptimizationJobStore, Depends(get_optimization_job_store)],

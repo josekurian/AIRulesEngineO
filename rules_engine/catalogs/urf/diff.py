@@ -91,16 +91,15 @@ def _diff_rule(before: UniversalRule, after: UniversalRule) -> list[RuleChange]:
     before_data = before.model_dump(mode="json")
     after_data = after.model_dump(mode="json")
 
-    for field in TRACKED_FIELDS:
-        if before_data.get(field) != after_data.get(field):
+    for field_name in TRACKED_FIELDS:
+        if before_data.get(field_name) != after_data.get(field_name):
             changes.append(
                 RuleChange(
                     universal_rule_id=before.universal_rule_id,
-                    field=field,
-                    before=before_data.get(field),
-                    after=after_data.get(field),
+                    field=field_name,
+                    before=before_data.get(field_name),
+                    after=after_data.get(field_name),
                 )
             )
 
     return changes
-

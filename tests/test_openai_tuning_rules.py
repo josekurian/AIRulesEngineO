@@ -45,6 +45,15 @@ def _compliant_context() -> OpenAITuningContext:
         dynamic_context_at_end=True,
         prompt_cache_key_configured=True,
         logs_cached_tokens=True,
+        response_cache_enabled=True,
+        conversation_summary_memory=True,
+        query_classification_enabled=True,
+        rag_enabled=True,
+        rag_relevance_filtering=True,
+        batch_processing_enabled=True,
+        repeated_queries_expected=True,
+        async_batch_candidate=True,
+        mixed_complexity_queries=True,
         tool_count=12,
         hosted_tools_used_where_fit=True,
         tool_descriptions_complete=True,
@@ -84,7 +93,7 @@ def test_openai_tuning_registry_registers_ruleset():
 
     assert isinstance(ruleset, OpenAITuningRuleSet)
     assert ruleset.ruleset_id == "openai-tuning"
-    assert len(ruleset.rules) == 40
+    assert len(ruleset.rules) == 45
     assert "openai-tuning" in OpenAITuningRuleSetRegistry.catalog()
 
 
@@ -92,7 +101,7 @@ def test_compliant_context_has_no_violations():
     report = OpenAITuningRuleSet().evaluate(_compliant_context())
 
     assert report.violation_count == 0
-    assert report.passed_count == 40
+    assert report.passed_count == 45
 
 
 def test_risky_context_surfaces_expected_findings():
@@ -126,6 +135,24 @@ def test_risky_context_surfaces_expected_findings():
     assert result.violation_count >= 20
 
 
+def test_cost_optimization_context_surfaces_new_image_inspired_findings():
+    ctx = _compliant_context()
+    ctx.conversation_summary_memory = False
+    ctx.response_cache_enabled = False
+    ctx.rag_relevance_filtering = False
+    ctx.batch_processing_enabled = False
+    ctx.query_classification_enabled = False
+
+    result = OpenAITuningRuleSet().evaluate(ctx)
+    violated_ids = {violation.rule_id for violation in result.violations}
+
+    assert "OAI-TUNE-041" in violated_ids
+    assert "OAI-TUNE-042" in violated_ids
+    assert "OAI-TUNE-043" in violated_ids
+    assert "OAI-TUNE-044" in violated_ids
+    assert "OAI-TUNE-045" in violated_ids
+
+
 def test_rules_engine_can_evaluate_openai_tuning_domain():
     engine = RulesEngine().register_ruleset(OpenAITuningRuleSetRegistry.get())
 
@@ -133,4 +160,3 @@ def test_rules_engine_can_evaluate_openai_tuning_domain():
 
     assert report.total_violations == 0
     assert report.results[0].ruleset_id == "openai-tuning"
-

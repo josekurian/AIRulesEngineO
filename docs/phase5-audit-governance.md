@@ -35,6 +35,7 @@ Phase 5 includes:
 
 - `AuditStore`: abstract persistence interface.
 - `InMemoryAuditStore`: process-local implementation for local development and tests.
+- `SQLiteAuditStore`: durable local persistence option for deployments that need on-disk audit retention.
 
 The interface is intentionally storage-swappable for future database-backed persistence.
 
@@ -61,8 +62,18 @@ New or enhanced routes:
 - `GET /audit/runs`
 - `GET /audit/runs/{run_id}`
 - `POST /governance/guardrails/check`
+- `GET /overrides`
+- `GET /overrides/{override_id}`
+- `POST /overrides`
+- `DELETE /overrides/{override_id}`
+- `GET /approvals`
+- `POST /approvals`
+- `POST /approvals/{approval_id}/decision`
+- `POST /governance/approvals/{approval_id}/approve`
+- `POST /governance/approvals/{approval_id}/reject`
 
 Evaluation and agent responses now include `run_id`.
+Governance routes also emit audit records for override creation/revocation and approval creation/decision.
 
 ## Verification
 
@@ -75,5 +86,5 @@ python3 -m pytest tests -q
 Expected:
 
 ```text
-121 passed
+130 passed
 ```

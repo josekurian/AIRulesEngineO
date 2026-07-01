@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from rules_engine.core.rule import Rule, RuleAction, Severity
 from rules_engine.core.ruleset import BaseRuleSet
-from rules_engine.rulesets.token.context import TokenUsageContext, ApplicationType
+from rules_engine.rulesets.token.context import ApplicationType
 
 
 class BaseTokenRuleSet(BaseRuleSet):

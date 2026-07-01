@@ -324,6 +324,10 @@ def _codex_tuning_settings(facts: dict[str, Any]) -> dict[str, Any]:
     long_running = bool(facts.get("is_long_running") or complexity == "long-running")
     tool_heavy = bool(facts.get("is_tool_heavy") or tool_count >= 20)
     structured_output = bool(facts.get("requires_structured_output") or facts.get("schema_required"))
+    repeated_queries = bool(facts.get("repeated_queries_expected") or facts.get("repeated_static_context"))
+    rag_enabled = bool(facts.get("rag_enabled") or facts.get("needs_grounding"))
+    async_batch_candidate = bool(facts.get("async_batch_candidate") or facts.get("batch_candidate"))
+    mixed_complexity_queries = bool(facts.get("mixed_complexity_queries") or tool_count >= 10)
 
     simple_work = complexity in {"simple", "standard"} and not high_risk and not long_running and not tool_heavy
     if budget_priority == "maximize-quality" or high_risk or complexity in {"security-review", "deep-research"}:
@@ -355,6 +359,10 @@ def _codex_tuning_settings(facts: dict[str, Any]) -> dict[str, Any]:
         max_output_tokens = min(_safe_int(facts.get("max_output_tokens")), max_output_tokens)
 
     prompt_cache_enabled = expected_input_tokens >= 1024 or bool(facts.get("repeated_static_context"))
+    response_cache_enabled = repeated_queries and not high_risk
+    conversation_summary_memory = long_running or bool(facts.get("is_multi_turn")) or expected_input_tokens >= 12000
+    batch_processing_enabled = async_batch_candidate and not latency_sensitive
+    query_classification_enabled = mixed_complexity_queries or rag_enabled or tool_heavy
     return {
         "api_surface": "responses",
         "model": model,
@@ -364,6 +372,11 @@ def _codex_tuning_settings(facts: dict[str, Any]) -> dict[str, Any]:
         "prompt_cache_enabled": prompt_cache_enabled,
         "prompt_cache_key": f"airulesengineo-codex-{model}" if prompt_cache_enabled else None,
         "prompt_layout": "static instructions and reusable repository context first; dynamic user request last",
+        "conversation_summary_memory": conversation_summary_memory,
+        "response_cache_enabled": response_cache_enabled,
+        "rag_relevance_filtering": rag_enabled,
+        "batch_processing_enabled": batch_processing_enabled,
+        "query_classification_enabled": query_classification_enabled,
         "structured_outputs": structured_output,
         "tool_search_enabled": tool_count >= 20,
         "hosted_tools_preferred": bool(facts.get("needs_web_search") or facts.get("needs_file_search") or facts.get("needs_code_interpreter")),

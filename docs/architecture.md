@@ -16,7 +16,7 @@ AIRulesEngineO will recreate the working AIRulesEngineA platform with an OpenAI-
    Token optimization, agent tuning, enterprise automation, workforce skill, governance, compliance, and future rule domains.
 
 4. API service
-   FastAPI contracts for catalog inspection, deterministic evaluation, URF evaluation, overrides, self-tests, benchmarks, and audit access.
+   FastAPI contracts for catalog inspection, deterministic evaluation, URF evaluation, overrides, self-tests, benchmarks, audit access, and scoped API authentication.
 
 5. OpenAI AI layer
    Responses API for model calls and tool use; Agents SDK for supervisor/specialist workflows, handoffs, guardrails, tracing, and state management.
@@ -161,7 +161,7 @@ Design details:
 - Agent routes use `RuleEngineReportAgent` by default and can be dependency-overridden in tests.
 - HTTP errors and unhandled exceptions return a consistent `ErrorEnvelope`.
 - POST routes document optional `Idempotency-Key` header support.
-- Override persistence and durable audit records remain placeholders for Phase 5.
+- Override persistence, approval routing, and audit records exist in the local API surface; durable audit storage beyond the in-memory default remains a later operational step.
 
 Current verification:
 
@@ -215,3 +215,21 @@ Storage note:
 Current verification:
 
 - `59` root tests passing
+
+## Local Ollama Cost-Control Rules
+
+Use local Ollama first for eligible internal backend work before paid hosted models.
+
+| Purpose | Local model |
+| --- | --- |
+| Extraction, code, reasoning, mapping | `phi4:14b` |
+| Summarization and synthesis | `llama3.1:latest` |
+| Classification and fast routing | `llama3.2:3b` |
+| Embeddings and local retrieval | `nomic-embed-text` |
+
+Required rules:
+
+- Read model names from shared environment configuration instead of hard-coding paid model names.
+- Log provider, model, task type, route reason, and fallback reason in run metadata.
+- Use paid hosted models only for approved customer-facing work, hosted tools, web/file search, large-context needs, or eval-proven quality gaps.
+- Do not silently fallback from local to paid models; require an approved fallback rule or return a blocked state.

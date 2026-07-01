@@ -36,9 +36,12 @@ API surface currently provides:
 
 - FastAPI application factory.
 - Versioned API schemas.
-- Health, catalog, evaluation, agent, operations, override placeholder, and audit placeholder routes.
+- Health, catalog, evaluation, agent, operations, override, approval, and audit routes.
+- Authentication strategy comparison and caller introspection routes.
 - Consistent error envelopes.
 - Idempotency header documentation for POST routes.
+- Request ID propagation through `X-Request-ID` response headers and error envelopes.
+- API key, JWT bearer, and OAuth-style bearer authentication for governed write routes.
 - Contract tests with dependency-injected fake AI agent.
 
 Governance and audit layer currently provides:
@@ -59,8 +62,9 @@ Operational automation currently provides:
 
 OpenAITuning domain currently provides:
 
-- 40 deterministic OpenAI/Codex coding optimization rules.
+- 45 deterministic OpenAI/Codex coding optimization rules.
 - Checks for GPT-5.5 model baselines, Responses API state handling, reasoning budgets, Structured Outputs, prompt caching, tool/MCP policy, `AGENTS.md`, sandbox/approval posture, hooks, verification, observability, evals, rollout, and compaction.
+- Additional cost controls for conversation summarization, response caching, RAG relevance filtering, batch-processing candidates, and query classification.
 - Scanner-neutral `OpenAITuningContext` for config, prompt, trace, MCP, and enterprise rollout audits.
 - A `recommend_codex_tuning_parameters` agent tool that returns model, reasoning, verbosity, token budget, prompt cache, tool search, compaction, and telemetry settings before Codex coding starts.
 
@@ -121,7 +125,7 @@ scripts/install_weekly_rules_review_cron.sh
 Expected result:
 
 ```text
-121 passed
+131 passed
 ```
 
 ## API
@@ -163,3 +167,21 @@ Optimization service currently provides:
 ## Phase 0 Status
 
 The source baseline from `/Users/josekurian/AnthropicTemplate/AIRulesEngineA` has been staged with caches, virtual environments, logs, and generated package metadata excluded.
+
+## Local Ollama Cost-Control Rules
+
+Use local Ollama first for eligible internal backend work before paid hosted models.
+
+| Purpose | Local model |
+| --- | --- |
+| Extraction, code, reasoning, mapping | `phi4:14b` |
+| Summarization and synthesis | `llama3.1:latest` |
+| Classification and fast routing | `llama3.2:3b` |
+| Embeddings and local retrieval | `nomic-embed-text` |
+
+Required rules:
+
+- Read model names from shared environment configuration instead of hard-coding paid model names.
+- Log provider, model, task type, route reason, and fallback reason in run metadata.
+- Use paid hosted models only for approved customer-facing work, hosted tools, web/file search, large-context needs, or eval-proven quality gaps.
+- Do not silently fallback from local to paid models; require an approved fallback rule or return a blocked state.

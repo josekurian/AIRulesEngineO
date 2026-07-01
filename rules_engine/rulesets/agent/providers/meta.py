@@ -12,7 +12,7 @@ from __future__ import annotations
 from rules_engine.core.rule import Rule, RuleAction, Severity
 from rules_engine.core.registry import RuleSetRegistry
 from rules_engine.rulesets.agent.base import BaseAgentTuningRuleSet
-from rules_engine.rulesets.agent.context import AgentAppType, AgentType, MemoryType, AgentFramework
+from rules_engine.rulesets.agent.context import AgentAppType, AgentFramework
 
 
 @RuleSetRegistry.register

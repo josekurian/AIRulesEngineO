@@ -13,7 +13,7 @@ from __future__ import annotations
 from rules_engine.core.rule import Rule, RuleAction, Severity
 from rules_engine.core.registry import RuleSetRegistry
 from rules_engine.rulesets.token.base import BaseTokenRuleSet
-from rules_engine.rulesets.token.context import TokenUsageContext, ApplicationType
+from rules_engine.rulesets.token.context import ApplicationType
 
 
 @RuleSetRegistry.register

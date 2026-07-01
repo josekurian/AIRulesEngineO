@@ -16,7 +16,7 @@ from __future__ import annotations
 from rules_engine.core.rule import Rule, RuleAction, Severity
 from rules_engine.core.registry import RuleSetRegistry
 from rules_engine.rulesets.token.base import BaseTokenRuleSet
-from rules_engine.rulesets.token.context import TokenUsageContext, ApplicationType
+from rules_engine.rulesets.token.context import ApplicationType
 
 # Long-context surcharge threshold for GPT-5.4 / GPT-5.4 Pro
 _GPT_LONG_CTX_THRESHOLD = 272_000

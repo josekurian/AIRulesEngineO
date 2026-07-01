@@ -20,6 +20,7 @@ from rules_engine.optimization.contracts import (
     OptimizationOperation,
     OptimizationRequest,
     OptimizationResponse,
+    OptimizationStatus,
 )
 
 

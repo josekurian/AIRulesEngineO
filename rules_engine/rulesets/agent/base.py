@@ -6,7 +6,7 @@ extend _build_rules() with additional checks for their platform's features.
 from __future__ import annotations
 from rules_engine.core.rule import Rule, RuleAction, Severity
 from rules_engine.core.ruleset import BaseRuleSet
-from rules_engine.rulesets.agent.context import AgentTuningContext, AgentAppType, AgentType, MemoryType
+from rules_engine.rulesets.agent.context import AgentAppType, MemoryType
 
 
 class BaseAgentTuningRuleSet(BaseRuleSet):

@@ -7,7 +7,7 @@ Assessment date: 2026-06-17
 Current implementation status:
 
 - Phases 0-5 foundations and optimization Phases 6-11 are implemented.
-- Root verification passes: `121 passed`.
+- Root verification passes: `130 passed`.
 - Runtime catalog exists at `catalogs/urf/universal_rules.json`.
 - The original Claude-built source remains staged under `_migration/source/AIRulesEngineA`.
 
@@ -20,7 +20,7 @@ AIRulesEngineO has a solid deterministic core, executable URF runtime, OpenAI Re
 - Existing domain rulesets from AIRulesEngineA have not been fully ported as Python domain packages.
 - URF import/migration pipelines for Markdown/DOCX are not implemented.
 - OpenAI multi-agent specialist orchestration with Agents SDK is not implemented.
-- API mutation workflows are placeholders, especially overrides and approval execution.
+- API mutation workflows exist for overrides and approvals, but broader auth and persistence remain incomplete.
 - Audit persistence is in-memory only.
 - UI/operator workbench remains partial.
 - Expansion plugin/data-pack framework remains not started.
@@ -34,8 +34,8 @@ AIRulesEngineO has a solid deterministic core, executable URF runtime, OpenAI Re
 | Phase 1 | Clean deterministic core | Partial | Existing provider/domain rulesets not ported into root package |
 | Phase 2 | URF first-class runtime | Partial | No DOCX/Markdown import pipeline, limited metadata provenance |
 | Phase 3 | OpenAI-native agent layer | Partial | No Agents SDK specialist graph, no live tracing/model usage capture |
-| Phase 4 | API modernization | Partial | Overrides, auth, durable idempotency, and full route behavior incomplete |
-| Phase 5 | Observability/audit/governance | Partial | In-memory audit only; approvals are checks, not workflow execution |
+| Phase 4 | API modernization | Partial | Auth, broader route maturity, and operational controls remain incomplete |
+| Phase 5 | Observability/audit/governance | Partial | In-memory audit only; approvals exist but persistence and actor identity remain incomplete |
 | Phase 6 | UI/operator workbench | Partial | Static workbench exists, but no full operator application/workflows |
 | Phase 7 | Expansion framework | Not started | No plugin/data-pack/domain scaffolding |
 | Phase 8 | Production hardening | Partial | Background jobs and runtime enforcement exist; deployment/auth/persistence remain incomplete |
@@ -165,18 +165,18 @@ Implemented:
 - Health/catalog/rules/evaluation/agent/operations/audit routes.
 - Error envelope.
 - Idempotency header documented.
+- API key, signed JWT bearer, and OAuth-style bearer auth for governed write routes.
+- `GET /auth/methods` and `GET /auth/whoami`.
 - Contract tests with fake agent.
 
 Gaps:
 
-- No authentication hooks beyond documentation intent.
-- Idempotency keys are recorded but not enforced/deduplicated.
-- `/overrides` is a placeholder.
+- Auth is still local/config-driven rather than backed by an external identity provider.
 - `/self-tests` is a lightweight health summary, not full self-test execution.
 - `/benchmarks` is a single sample, not full benchmark suite.
-- No request ID middleware.
+- Request ID middleware exists, but there is no cross-service correlation or trace export.
 - No pagination metadata standard for list endpoints.
-- No route-level authorization model.
+- Scoped authorization is focused on governed write routes, not the full read surface.
 - No streaming endpoints.
 - No legacy compatibility route mapping from AIRulesEngineA.
 
@@ -186,7 +186,7 @@ Risk:
 
 Recommended next action:
 
-- Add request ID middleware, auth dependency placeholder, and real override CRUD contracts with guardrails.
+- Extend scoped authorization across more routes, add richer pagination metadata, and broaden compatibility coverage for legacy clients.
 
 ### Phase 5: Observability, Audit, And Governance
 
@@ -203,9 +203,8 @@ Gaps:
 
 - Audit store is process-local memory only.
 - No durable audit persistence.
-- No approval entity or approval workflow.
-- No approve/reject endpoints.
-- No override state integration because overrides are not implemented.
+- Approval entities, decision endpoints, and override CRUD exist in the local governance surface.
+- Override/approval state is still process-local and not tied to durable actor identity.
 - No model usage extraction from OpenAI responses.
 - No cost estimate calculation.
 - No tracing export.
@@ -219,7 +218,7 @@ Risk:
 
 Recommended next action:
 
-- Add `ApprovalRequest` model and `POST /governance/approvals/{id}/approve|reject`, backed by the audit store initially.
+- Move governance state onto durable storage and add actor identity, retention, and tamper-evident audit controls.
 
 ### Phase 6: UI And Operator Workbench
 

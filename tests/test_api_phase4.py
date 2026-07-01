@@ -54,13 +54,14 @@ def test_openapi_schema_generates():
 def test_health():
     client = make_client()
 
-    response = client.get("/health")
+    response = client.get("/health", headers={"X-Request-ID": "req-health-test"})
 
     assert response.status_code == 200
     body = response.json()
     assert body["status"] == "ok"
     assert body["api_version"] == "v1"
     assert body["catalog_rule_count"] == 639
+    assert response.headers["X-Request-ID"] == "req-health-test"
 
 
 def test_catalogs():
@@ -95,6 +96,8 @@ def test_catalog_rules_filtering_and_unknown_catalog_error_envelope():
     assert missing.status_code == 404
     assert missing.json()["error"] == "http_error"
     assert "Unknown catalog" in missing.json()["detail"]
+    assert missing.json()["request_id"]
+    assert missing.headers["X-Request-ID"] == missing.json()["request_id"]
 
 
 def test_evaluate_urf_and_evaluate_alias():
@@ -172,6 +175,7 @@ def test_operations_and_placeholders():
     assert overrides.status_code == 200
     assert overrides.json()["status"] == "available"
     assert overrides.json()["overrides"] == []
+    assert overrides.json()["total"] == 0
     assert self_tests.json()["checks"]["rule_count"] == 639
     assert benchmarks.json()["benchmarks"]["rules_evaluated"] == 144
     assert audit.json()["runs"] == []

@@ -1,0 +1,28 @@
+{
+  "apply_updates": false,
+  "catalog_path": "/Users/josekurian/AIRulesEngineO/catalogs/urf/universal_rules.json",
+  "review": {
+    "coverage_gaps": [
+      "Live AI review was unavailable; inspect recent AI security and compliance changes manually.",
+      "Confirm coverage for prompt injection, tool authorization, data retention, and high-impact AI approvals.",
+      "Confirm OpenAI/Codex tuning coverage for latest model routing, reasoning effort, prompt caching, tool search, hosted tools, structured outputs, and compaction."
+    ],
+    "proposed_rules": [],
+    "recommended_actions": [
+      "Set OPENAI_API_KEY in the cron environment for AI-assisted weekly recommendations.",
+      "Review the generated report and rerun with --apply only after proposed rules are acceptable.",
+      "Review official OpenAI model and prompting guidance before applying weekly OpenAITuning changes.",
+      "Track coding-agent cost per accepted change, cached-token ratio, reasoning effort, latency, and eval pass rate."
+    ],
+    "references": [
+      "fallback_reason=OpenAIError: Missing credentials. Please pass an `api_key`, `workload_identity`, `admin_api_key`, or set the `OPENAI_API_KEY` or `OPENAI_ADMIN_KEY` environment variable."
+    ],
+    "summary": {
+      "catalog_rule_count": 639,
+      "headline": "Weekly catalog review completed with deterministic fallback",
+      "overall_status": "needs-review",
+      "proposed_rule_count": 0
+    }
+  },
+  "updated_catalog_path": null
+}

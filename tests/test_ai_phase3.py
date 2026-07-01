@@ -152,6 +152,7 @@ def test_codex_tuning_tool_recommends_cost_efficient_simple_settings():
     assert settings["reasoning_effort"] == "low"
     assert settings["text_verbosity"] == "low"
     assert settings["prompt_cache_enabled"] is True
+    assert settings["response_cache_enabled"] is False
     assert result["evaluation"]["total_count"] > 0
 
 
@@ -178,6 +179,33 @@ def test_codex_tuning_tool_escalates_complex_tool_heavy_work():
     assert settings["tool_search_enabled"] is True
     assert settings["compaction_enabled"] is True
     assert settings["structured_outputs"] is True
+
+
+def test_codex_tuning_tool_recommends_image_aligned_cost_controls():
+    registry = build_default_tool_registry()
+
+    result = registry.call(
+        "recommend_codex_tuning_parameters",
+        {
+            "facts": {
+                "task_complexity": "standard",
+                "tool_count": 12,
+                "is_multi_turn": True,
+                "expected_input_tokens": 16000,
+                "repeated_queries_expected": True,
+                "rag_enabled": True,
+                "async_batch_candidate": True,
+                "mixed_complexity_queries": True,
+            }
+        },
+    )
+
+    settings = result["recommended_settings"]
+    assert settings["conversation_summary_memory"] is True
+    assert settings["response_cache_enabled"] is True
+    assert settings["rag_relevance_filtering"] is True
+    assert settings["batch_processing_enabled"] is True
+    assert settings["query_classification_enabled"] is True
 
 
 def test_responses_adapter_dispatches_function_calls_and_returns_final_text():

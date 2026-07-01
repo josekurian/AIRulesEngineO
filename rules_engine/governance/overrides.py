@@ -53,6 +53,9 @@ class ApprovalRecord(BaseModel):
         self.decision_reason = reason
         self.decided_at = datetime.now(UTC)
 
+    def is_pending(self) -> bool:
+        return self.status == "pending"
+
 
 class InMemoryGovernanceStore:
     """Process-local override and approval store."""

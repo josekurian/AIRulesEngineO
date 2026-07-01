@@ -93,6 +93,23 @@ def _condition_map() -> dict[str, Callable[[OpenAITuningContext], bool]]:
             (ctx.prompt_cache_key_configured or ctx.stable_prompt_prefix)
             and not ctx.logs_cached_tokens
         ),
+        "conversation_summary_missing": lambda ctx: (
+            (ctx.is_long_running or ctx.is_multi_turn)
+            and ctx.is_agentic_workflow
+            and not ctx.conversation_summary_memory
+        ),
+        "response_cache_missing": lambda ctx: (
+            ctx.repeated_queries_expected and not ctx.response_cache_enabled
+        ),
+        "rag_relevance_missing": lambda ctx: (
+            ctx.rag_enabled and not ctx.rag_relevance_filtering
+        ),
+        "batch_processing_missing": lambda ctx: (
+            ctx.async_batch_candidate and not ctx.batch_processing_enabled
+        ),
+        "query_classification_missing": lambda ctx: (
+            ctx.mixed_complexity_queries and not ctx.query_classification_enabled
+        ),
         "tool_search_missing": lambda ctx: ctx.tool_count > 20 and not ctx.tool_search_enabled,
         "hosted_tools_missing": lambda ctx: ctx.uses_tools() and not ctx.hosted_tools_used_where_fit,
         "tool_descriptions_incomplete": lambda ctx: ctx.uses_tools() and (

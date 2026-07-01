@@ -1,8 +1,9 @@
 from fastapi.testclient import TestClient
 
 from rules_engine.ai.schemas import AgentFinding, AgentReport, AgentReportSummary
-from rules_engine.api.app import create_app, get_audit_store, get_report_agent
+from rules_engine.api.app import create_app, get_audit_store, get_governance_store, get_report_agent
 from rules_engine.governance import GuardrailPolicy, InMemoryAuditStore
+from rules_engine.governance.overrides import InMemoryGovernanceStore
 
 
 class FakeReportAgent:
@@ -32,10 +33,12 @@ class FakeReportAgent:
 def make_client(store=None, fake_agent=None):
     app = create_app()
     store = store or InMemoryAuditStore()
+    governance_store = InMemoryGovernanceStore()
     app.dependency_overrides[get_audit_store] = lambda: store
+    app.dependency_overrides[get_governance_store] = lambda: governance_store
     if fake_agent is not None:
         app.dependency_overrides[get_report_agent] = lambda: fake_agent
-    return TestClient(app), store
+    return TestClient(app), store, governance_store
 
 
 def test_audit_store_append_list_get_and_clear():
@@ -54,7 +57,7 @@ def test_audit_store_append_list_get_and_clear():
 
 
 def test_urf_evaluation_creates_reproducible_audit_record():
-    client, store = make_client()
+    client, store, _governance_store = make_client()
     payload = {
         "facts": {"max_tokens_set": False},
         "provider": "openai",
@@ -85,7 +88,7 @@ def test_urf_evaluation_creates_reproducible_audit_record():
 
 
 def test_agent_report_creates_audit_record_with_findings():
-    client, store = make_client(fake_agent=FakeReportAgent())
+    client, store, _governance_store = make_client(fake_agent=FakeReportAgent())
 
     response = client.post(
         "/agents/evaluate",
@@ -118,7 +121,7 @@ def test_guardrail_policy_requires_approval_for_high_impact_actions():
 
 
 def test_guardrail_endpoint_records_pending_approval():
-    client, store = make_client()
+    client, store, _governance_store = make_client()
 
     response = client.post(
         "/governance/guardrails/check",
@@ -144,7 +147,7 @@ def test_guardrail_endpoint_records_pending_approval():
 
 
 def test_audit_run_missing_returns_error_envelope():
-    client, _store = make_client()
+    client, _store, _governance_store = make_client()
 
     response = client.get("/audit/runs/missing")
 
@@ -152,3 +155,55 @@ def test_audit_run_missing_returns_error_envelope():
     assert response.json()["error"] == "http_error"
     assert "Unknown audit run" in response.json()["detail"]
 
+
+def test_override_routes_support_lookup_filter_and_audit():
+    client, store, _governance_store = make_client()
+
+    created = client.post(
+        "/overrides",
+        json={"rule_id": "TOK-U-001", "reason": "maintenance", "requested_by": "ops"},
+    )
+
+    assert created.status_code == 200
+    override_id = created.json()["override"]["override_id"]
+
+    listed = client.get("/overrides", params={"rule_id": "TOK-U-001", "active_only": "true"})
+    detail = client.get(f"/overrides/{override_id}")
+    revoked = client.delete(f"/overrides/{override_id}")
+
+    assert listed.status_code == 200
+    assert listed.json()["total"] == 1
+    assert listed.json()["overrides"][0]["override_id"] == override_id
+    assert detail.json()["override"]["override_id"] == override_id
+    assert revoked.json()["override"]["status"] == "revoked"
+    assert any(run["request"].get("operation") == "revoke_override" for run in client.get("/audit/runs").json()["runs"])
+    assert store.list_runs(kind="governance_action")
+
+
+def test_approval_routes_audit_and_prevent_second_decision():
+    client, store, _governance_store = make_client()
+
+    created = client.post(
+        "/approvals",
+        json={"action_type": "disable_rule", "requested_by": "ops", "payload": {"rule_id": "TOK-U-001"}},
+    )
+    assert created.status_code == 200
+    approval_id = created.json()["approval"]["approval_id"]
+
+    approved = client.post(
+        f"/governance/approvals/{approval_id}/approve",
+        json={"status": "rejected", "decided_by": "lead", "reason": "approved window"},
+    )
+    assert approved.status_code == 200
+    assert approved.json()["approval"]["status"] == "approved"
+
+    second = client.post(
+        f"/approvals/{approval_id}/decision",
+        json={"status": "rejected", "decided_by": "lead", "reason": "too late"},
+    )
+    assert second.status_code == 409
+    assert "already decided" in second.json()["detail"]
+
+    runs = store.list_runs(kind="governance_action")
+    assert any(run.request.get("operation") == "create_approval" for run in runs)
+    assert any(run.request.get("operation") == "decide_approval" for run in runs)

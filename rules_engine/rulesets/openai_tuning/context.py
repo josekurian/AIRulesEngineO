@@ -65,6 +65,15 @@ class OpenAITuningContext:
     dynamic_context_at_end: bool = False
     prompt_cache_key_configured: bool = False
     logs_cached_tokens: bool = False
+    response_cache_enabled: bool = False
+    conversation_summary_memory: bool = False
+    query_classification_enabled: bool = False
+    rag_enabled: bool = False
+    rag_relevance_filtering: bool = False
+    batch_processing_enabled: bool = False
+    repeated_queries_expected: bool = False
+    async_batch_candidate: bool = False
+    mixed_complexity_queries: bool = False
 
     # Tools, MCP, and orchestration
     tool_count: int = 0

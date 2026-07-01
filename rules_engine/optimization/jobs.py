@@ -12,7 +12,6 @@ from rules_engine.optimization.contracts import (
     OptimizationOperation,
     OptimizationProgressEvent,
     OptimizationRequest,
-    OptimizationResponse,
 )
 from rules_engine.optimization.service import run_optimization
 

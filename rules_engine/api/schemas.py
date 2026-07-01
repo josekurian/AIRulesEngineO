@@ -29,6 +29,21 @@ class HealthResponse(BaseModel):
     catalog_rule_count: int
 
 
+class AuthMethodsResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    api_version: str = API_VERSION
+    strategies: dict[str, dict[str, Any]]
+
+
+class AuthWhoAmIResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    api_version: str = API_VERSION
+    authenticated: bool
+    principal: dict[str, Any] | None = None
+
+
 class CatalogSummary(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -98,6 +113,7 @@ class OverrideSummary(BaseModel):
     api_version: str = API_VERSION
     status: Literal["available"]
     overrides: list[dict[str, Any]]
+    total: int | None = None
 
 
 class CreateOverrideRequest(BaseModel):
